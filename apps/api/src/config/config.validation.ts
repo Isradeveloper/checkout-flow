@@ -1,4 +1,4 @@
-import * as Joi from 'joi';
+import Joi from 'joi';
 
 process.loadEnvFile();
 
@@ -18,7 +18,9 @@ const validationResult = envValidationSchema.validate(process.env, {
 });
 
 if (validationResult.error) {
-  throw new Error(`Config validation error: ${validationResult.error.message}`);
+  throw new Error(
+    `Config validation error: ${validationResult.error.message}`,
+  );
 }
 
 export const envVars = validationResult.value as EnvVars;

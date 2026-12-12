@@ -6,10 +6,20 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "imports": {
+    "#prisma": {
+      "types": "./src/generated/prisma/client.ts",
+      "default": "./dist/generated/prisma/client.js"
+    },
+    "#prisma/*": {
+      "types": "./src/generated/prisma/*",
+      "default": "./dist/generated/prisma/*"
+    }
+  },
   "scripts": {
     "build": "nest build",
     "deploy": "nest deploy",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.{ts,json}\" \"test/**/*.{ts,json}\" \"prisma/**/*.ts\" \"*.{ts,json,md}\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
@@ -19,15 +29,20 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "db:seed": "prisma db seed --config prisma7.config.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
+    "@nestjs/mapped-types": "12.0.1",
     "@nestjs/platform-express": "12.6.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
     "joi": "18.3.2",
+    "neverthrow": "8.2.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
@@ -46,6 +61,7 @@
     "prisma": "7.10.1",
     "source-map-support": "0.5.21",
     "supertest": "7.3.2",
+    "tsx": "4.23.15",
     "typescript": "6.0.3",
     "vite": "8.4.2",
     "vitest": "5.1.2"
