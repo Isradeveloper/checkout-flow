@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+
+@layer base {
+  button:not(:disabled),
+  [type='button']:not(:disabled),
+  [type='submit']:not(:disabled),
+  [type='reset']:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [type='button']:disabled,
+  [type='submit']:disabled,
+  [type='reset']:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer utilities {
+  .backdrop-front {
+    transition:
+      transform 560ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-radius 560ms cubic-bezier(0.32, 0.72, 0, 1),
+      box-shadow 560ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .backdrop-front-open {
+    transform: translate3d(0, min(calc(68dvh - 1rem), 544px), 0);
+  }
+
+  .backdrop-back-content {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
+    transition:
+      opacity 320ms ease,
+      transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
+    transition-delay: 0ms;
+    pointer-events: none;
+  }
+
+  .backdrop-back-content-open {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition-delay: 120ms;
+    pointer-events: auto;
+  }
+
+  .backdrop-peek {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+    transition:
+      opacity 280ms ease,
+      transform 360ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .backdrop-peek-open {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition-delay: 180ms;
+  }
+}

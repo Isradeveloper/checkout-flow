@@ -1,0 +1,98 @@
+import { Injectable } from '@nestjs/common';
+import { ResultAsync } from 'neverthrow';
+import { PrismaService } from '../../../../../prisma/prisma.service.js';
+import type {
+  CreateProductCommand,
+  UpdateProductCommand,
+} from '../../../application/commands/index.js';
+import { ProductRepositoryPort } from '../../../application/ports/persistence/product.repository.port.js';
+import type { Product } from '../../../domain/entities/product.entity.js';
+import type { ProductError } from '../../../domain/errors/product.errors.js';
+import { mapPrismaProductToDomain } from './mappers/product.mapper.js';
+
+const productWithRelations = {
+  images: true,
+} as const;
+
+@Injectable()
+export class PrismaProductRepository extends ProductRepositoryPort {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  findAll(): ResultAsync<Product[], ProductError> {
+    return ResultAsync.fromSafePromise(
+      this.prisma.product.findMany({
+        where: { deletedAt: null },
+        include: productWithRelations,
+      }),
+    ).map((products) => products.map(mapPrismaProductToDomain));
+  }
+
+  findByUid(uid: string): ResultAsync<Product | null, ProductError> {
+    return ResultAsync.fromSafePromise(
+      this.prisma.product.findFirst({
+        where: { uid, deletedAt: null },
+        include: productWithRelations,
+      }),
+    ).map((product) => (product ? mapPrismaProductToDomain(product) : null));
+  }
+
+  existsProductBySku(sku: string): ResultAsync<boolean, ProductError> {
+    return ResultAsync.fromSafePromise(
+      this.prisma.product.findUnique({
+        where: { sku },
+        select: { id: true },
+      }),
+    ).map((product) => product !== null);
+  }
+
+  create(
+    command: CreateProductCommand,
+    sku: string,
+  ): ResultAsync<Product, ProductError> {
+    const { images, ...productData } = command;
+
+    return ResultAsync.fromSafePromise(
+      this.prisma.product.create({
+        data: {
+          ...productData,
+          sku,
+          images: images?.length
+            ? { create: images.map((url) => ({ url })) }
+            : undefined,
+        },
+        include: productWithRelations,
+      }),
+    ).map(mapPrismaProductToDomain);
+  }
+
+  update(command: UpdateProductCommand): ResultAsync<Product, ProductError> {
+    const { uid, images, ...productData } = command;
+
+    return ResultAsync.fromSafePromise(
+      this.prisma.product.update({
+        where: { uid },
+        data: {
+          ...productData,
+          ...(images !== undefined && {
+            images: {
+              deleteMany: {},
+              create: images.map((url) => ({ url })),
+            },
+          }),
+        },
+        include: productWithRelations,
+      }),
+    ).map(mapPrismaProductToDomain);
+  }
+
+  delete(uid: string): ResultAsync<void, ProductError> {
+    return ResultAsync.fromSafePromise(
+      this.prisma.product.update({
+        where: { uid },
+        data: { deletedAt: new Date() },
+      }),
+    ).map(() => undefined);
+  }
+}
