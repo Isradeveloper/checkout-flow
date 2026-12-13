@@ -29,6 +29,7 @@ export const mapPrismaProductToDomain = (
   description: product.description,
   price: parseDecimalToNumber(product.price) ?? 0,
   stock: product.stock,
+  reservedStock: product.reservedStock,
   createdAt: product.createdAt,
   updatedAt: product.updatedAt,
   deletedAt: product.deletedAt,

@@ -8,6 +8,7 @@ export class Product {
   description: string;
   price: number;
   stock: number;
+  reservedStock: number;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;

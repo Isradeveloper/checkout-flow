@@ -38,6 +38,19 @@ export class PrismaProductRepository extends ProductRepositoryPort {
     ).map((product) => (product ? mapPrismaProductToDomain(product) : null));
   }
 
+  findManyByUids(uids: string[]): ResultAsync<Product[], ProductError> {
+    if (uids.length === 0) {
+      return ResultAsync.fromSafePromise(Promise.resolve([]));
+    }
+
+    return ResultAsync.fromSafePromise(
+      this.prisma.product.findMany({
+        where: { uid: { in: uids }, deletedAt: null },
+        include: productWithRelations,
+      }),
+    ).map((products) => products.map(mapPrismaProductToDomain));
+  }
+
   existsProductBySku(sku: string): ResultAsync<boolean, ProductError> {
     return ResultAsync.fromSafePromise(
       this.prisma.product.findUnique({
