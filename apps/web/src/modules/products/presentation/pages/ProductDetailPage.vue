@@ -5,6 +5,7 @@ import { useStore } from 'vuex'
 import type { Product } from '../../domain/product'
 import ProductImageCarousel from '../components/ProductImageCarousel.vue'
 import QuantityStepper from '@/shared/presentation/components/QuantityStepper.vue'
+import { Button } from '@/shared/presentation/components/ui/button'
 import { formatCOP } from '@/shared/utils/currency'
 
 const route = useRoute()
@@ -69,20 +70,24 @@ function onAddToCart() {
       <ProductImageCarousel :images="product.imageUrls" :alt="product.name" />
 
       <div>
-        <p class="text-[10px] font-semibold tracking-[0.2em] text-indigo-600">{{ product.sku }}</p>
+        <p
+          class="inline-block bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-primary-foreground"
+        >
+          {{ product.sku }}
+        </p>
         <h1 class="mt-3 text-3xl font-medium tracking-[-0.04em] sm:text-4xl">{{ product.name }}</h1>
-        <p class="mt-4 text-lg font-semibold text-slate-900">{{ formatCOP(product.price) }}</p>
-        <p class="mt-5 text-sm leading-relaxed text-slate-600 sm:text-base">
+        <p class="mt-4 text-lg font-semibold text-foreground">{{ formatCOP(product.price) }}</p>
+        <p class="mt-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
           {{ product.description }}
         </p>
 
         <div
           class="mt-8 flex items-center gap-2 text-sm"
-          :class="product.isAvailable ? 'text-slate-500' : 'text-rose-600'"
+          :class="product.isAvailable ? 'text-muted-foreground' : 'text-destructive'"
         >
           <span
             class="size-2 rounded-full"
-            :class="product.isAvailable ? 'bg-emerald-500' : 'bg-rose-500'"
+            :class="product.isAvailable ? 'bg-primary' : 'bg-destructive'"
           />
           <span>{{ product.isAvailable ? `${product.stock} in stock` : 'Out of stock' }}</span>
         </div>
@@ -95,14 +100,13 @@ function onAddToCart() {
             :product-name="product.name"
           />
 
-          <button
-            type="button"
+          <Button
+            class="min-h-11 flex-1 sm:max-w-xs"
             :disabled="!product.isAvailable"
-            class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 sm:max-w-xs"
             @click="onAddToCart"
           >
             {{ product.isAvailable ? 'Add to bag' : 'Sold out' }}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

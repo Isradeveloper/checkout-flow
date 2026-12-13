@@ -35,7 +35,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="min-h-screen bg-indigo-700 text-slate-900"
+    class="min-h-screen bg-foreground text-foreground"
     :class="isCartOpen ? 'h-dvh overflow-hidden' : ''"
   >
     <Navbar />
@@ -55,24 +55,24 @@ onUnmounted(() => {
       </div>
 
       <div
-        class="backdrop-front relative z-10 flex min-h-[calc(100dvh-4rem)] flex-col bg-slate-50 will-change-transform"
+        class="backdrop-front relative z-10 flex min-h-[calc(100dvh-4rem)] flex-col bg-background will-change-transform"
         :class="
           isCartOpen
-            ? 'backdrop-front-open cursor-pointer rounded-t-[1.5rem] shadow-[0_-16px_48px_rgba(15,23,42,0.32)]'
+            ? 'backdrop-front-open cursor-pointer rounded-t-[1.5rem] shadow-backdrop-front'
             : 'rounded-none shadow-none'
         "
         :aria-hidden="isCartOpen"
         @click="isCartOpen && closeCart()"
       >
         <div
-          class="backdrop-peek flex shrink-0 items-center justify-center gap-2 border-b border-slate-200/80 px-5 py-3 text-xs font-medium text-slate-500"
+          class="backdrop-peek flex shrink-0 items-center justify-center gap-2 border-b border-border/80 px-5 py-3 text-xs font-medium text-muted-foreground"
           :class="{
             'backdrop-peek-open': isCartOpen,
             invisible: !isCartOpen,
             'h-0 overflow-hidden border-0 py-0': !isCartOpen,
           }"
         >
-          <span class="h-1 w-10 rounded-full bg-slate-300" />
+          <span class="h-1 w-10 rounded-full bg-border" />
         </div>
 
         <div

@@ -49,7 +49,7 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
           </p>
           <a
             href="#shop"
-            class="mt-7 inline-flex min-h-12 w-fit items-center gap-3 rounded-xl bg-white px-5 text-sm font-semibold text-slate-900 transition hover:bg-indigo-50"
+            class="mt-7 inline-flex min-h-12 w-fit items-center gap-3 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
             Explore the collection
             <span aria-hidden="true">↓</span>
@@ -61,7 +61,11 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
     <section id="shop" class="mx-auto max-w-7xl scroll-mt-24 px-5 pb-20 sm:px-8">
       <div class="flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
         <div>
-          <p class="text-[10px] font-semibold tracking-[0.2em] text-indigo-600">THE FORMA EDIT</p>
+          <p
+            class="inline-block bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-primary-foreground"
+          >
+            THE FORMA EDIT
+          </p>
           <h2 class="mt-2 text-3xl font-medium tracking-[-0.04em] sm:text-4xl">
             Keep what feels right.
           </h2>
