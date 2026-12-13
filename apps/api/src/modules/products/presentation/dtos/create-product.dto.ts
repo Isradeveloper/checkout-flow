@@ -9,7 +9,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { Trim } from '../../../common/infrastructure/decorators/trim.decorator.js';
+import { Trim } from '../../../common/infrastructure/decorators/index.js';
 
 export class CreateProductDto {
   @IsString()
