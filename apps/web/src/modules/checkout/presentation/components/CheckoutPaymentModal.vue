@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
+import CheckoutDeliveryForm from './CheckoutDeliveryForm.vue'
 import AppModal from '@/shared/presentation/components/AppModal.vue'
 import { Button } from '@/shared/presentation/components/ui/button'
 
@@ -13,6 +14,8 @@ const isOpen = computed({
   },
 })
 
+const canContinue = computed(() => store.getters['checkout/isDeliveryValid'] as boolean)
+
 function close() {
   store.dispatch('checkout/closeModal')
 }
@@ -22,11 +25,14 @@ function close() {
   <AppModal
     v-model:open="isOpen"
     title="Pay with credit card"
-    description="Card and delivery details will go here."
+    description="Complete delivery details to continue to payment."
+    class="sm:max-w-xl"
   >
+    <CheckoutDeliveryForm />
+
     <template #footer>
       <Button type="button" variant="outline" @click="close">Close</Button>
-      <Button type="button" disabled>Continue</Button>
+      <Button type="button" :disabled="!canContinue">Continue</Button>
     </template>
   </AppModal>
 </template>
