@@ -37,6 +37,19 @@ export const releaseExpiredPendingReservations = async (
   });
 
   for (const order of expiredOrders) {
+    const processingInFlight = await client.transaction.findFirst({
+      where: {
+        orderId: order.id,
+        transactionStatus: { code: TransactionStatusCode.PROCESSING },
+      },
+      select: { id: true },
+    });
+
+    // Do not cancel while a pay attempt is charging the gateway.
+    if (processingInFlight) {
+      continue;
+    }
+
     const pendingTransactions = await client.transaction.findMany({
       where: {
         orderId: order.id,

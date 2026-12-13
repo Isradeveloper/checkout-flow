@@ -38,7 +38,7 @@ Nest tip: prefer first-party idempotency support (`@nestjs/idempotency`) when wi
 
 - **Local multi-row writes:** single DB transaction (`prisma.$transaction` or equivalent).
 - **Local + external provider:** outbox or explicit reconciliation job for “provider said APPROVED, DB write failed.”
-- Avoid long-running DB transactions that hold locks while awaiting HTTP to Wompi.
+- Avoid long-running DB transactions that hold locks while awaiting HTTP to the payment gateway.
 
 ## Resilience
 

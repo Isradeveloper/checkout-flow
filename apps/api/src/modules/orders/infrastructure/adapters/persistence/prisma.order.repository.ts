@@ -13,7 +13,10 @@ import { upsertCustomerByEmail } from '../../../../customers/infrastructure/adap
 import { reserveProductStock } from '../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
 import { PrismaService } from '../../../../../prisma/prisma.service.js';
 import { releaseExpiredPendingReservations } from './transactions/release-expired-pending-reservations.js';
-import type { PersistPendingOrderCommand } from '../../../application/commands/index.js';
+import type {
+  FinalizePaymentCommand,
+  PersistPendingOrderCommand,
+} from '../../../application/commands/index.js';
 import { OrderRepositoryPort } from '../../../application/ports/persistence/order.repository.port.js';
 import {
   OrderErrorCode,
@@ -25,14 +28,21 @@ import {
   paymentProviderNotFound,
   priceMismatchIssue,
   productNotFoundIssue,
+  transactionNotFound,
+  transactionNotPayable,
   transactionStatusNotFound,
   transactionTypeNotFound,
   type OrderError,
   type OrderItemIssue,
 } from '../../../domain/errors/index.js';
-import type { CreatePendingOrderResponse } from '../../../domain/responses/index.js';
 import type {
+  CreatePendingOrderResponse,
+  PayTransactionResponse,
+} from '../../../domain/responses/index.js';
+import type {
+  ClaimPaymentAttemptResult,
   LockedProduct,
+  PayableTransaction,
   PendingOrderCatalogIds,
 } from '../../../domain/types/index.js';
 import { buildOrderNumber } from '../../../domain/utils/build-order-number.js';
@@ -80,6 +90,288 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       this.persistPending(command),
       (cause) => this.mapPersistenceError(cause),
     );
+  }
+
+  findTransactionForPayment(
+    transactionUid: string,
+  ): ResultAsync<PayableTransaction | null, OrderError> {
+    return ResultAsync.fromPromise(
+      this.loadPayableTransaction(transactionUid),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
+  claimPaymentAttempt(
+    transactionUid: string,
+  ): ResultAsync<ClaimPaymentAttemptResult, OrderError> {
+    return ResultAsync.fromPromise(
+      this.persistPaymentClaim(transactionUid),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
+  releasePaymentAttempt(
+    transactionId: number,
+  ): ResultAsync<void, OrderError> {
+    return ResultAsync.fromPromise(
+      this.persistPaymentRelease(transactionId),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
+  finalizePayment(
+    command: FinalizePaymentCommand,
+  ): ResultAsync<PayTransactionResponse, OrderError> {
+    return ResultAsync.fromPromise(
+      this.persistPaymentFinalization(command),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
+  private async loadPayableTransaction(
+    transactionUid: string,
+  ): Promise<PayableTransaction | null> {
+    const existing = await this.prisma.transaction.findUnique({
+      where: { uid: transactionUid },
+      include: {
+        ...transactionInclude,
+        order: { include: orderInclude },
+      },
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    return {
+      order: mapPrismaOrderToDomain(existing.order),
+      transaction: mapPrismaTransactionToDomain(existing),
+    };
+  }
+
+  private async persistPaymentClaim(
+    transactionUid: string,
+  ): Promise<ClaimPaymentAttemptResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.transaction.findUnique({
+        where: { uid: transactionUid },
+        include: {
+          ...transactionInclude,
+          order: { include: orderInclude },
+        },
+      });
+
+      if (!existing) {
+        throw transactionNotFound();
+      }
+
+      const transactionStatusCode = existing.transactionStatus.code;
+      const orderStatusCode = existing.order.orderStatus.code;
+
+      if (
+        transactionStatusCode === TransactionStatusCode.APPROVED ||
+        transactionStatusCode === TransactionStatusCode.DECLINED ||
+        transactionStatusCode === TransactionStatusCode.ERROR
+      ) {
+        return {
+          outcome: 'replayed',
+          response: {
+            order: mapPrismaOrderToDomain(existing.order),
+            transaction: mapPrismaTransactionToDomain(existing),
+            replayed: true,
+          },
+        };
+      }
+
+      if (transactionStatusCode === TransactionStatusCode.PROCESSING) {
+        throw transactionNotPayable();
+      }
+
+      if (
+        transactionStatusCode !== TransactionStatusCode.PENDING ||
+        orderStatusCode !== OrderStatusCode.PENDING
+      ) {
+        throw transactionNotPayable();
+      }
+
+      const [pendingTxStatus, processingTxStatus] = await Promise.all([
+        tx.transactionStatus.findUnique({
+          where: { code: TransactionStatusCode.PENDING },
+        }),
+        tx.transactionStatus.findUnique({
+          where: { code: TransactionStatusCode.PROCESSING },
+        }),
+      ]);
+
+      if (!pendingTxStatus || !processingTxStatus) {
+        throw transactionStatusNotFound();
+      }
+
+      const claimedTx = await tx.transaction.updateMany({
+        where: {
+          id: existing.id,
+          transactionStatusId: pendingTxStatus.id,
+        },
+        data: {
+          transactionStatusId: processingTxStatus.id,
+        },
+      });
+
+      if (claimedTx.count !== 1) {
+        throw transactionNotPayable();
+      }
+
+      const claimed = await tx.transaction.findUniqueOrThrow({
+        where: { id: existing.id },
+        include: {
+          ...transactionInclude,
+          order: { include: orderInclude },
+        },
+      });
+
+      if (claimed.order.orderStatus.code !== OrderStatusCode.PENDING) {
+        await tx.transaction.updateMany({
+          where: {
+            id: existing.id,
+            transactionStatusId: processingTxStatus.id,
+          },
+          data: {
+            transactionStatusId: pendingTxStatus.id,
+          },
+        });
+        throw transactionNotPayable();
+      }
+
+      return {
+        outcome: 'claimed',
+        payable: {
+          order: mapPrismaOrderToDomain(claimed.order),
+          transaction: mapPrismaTransactionToDomain(claimed),
+        },
+      };
+    });
+  }
+
+  private async persistPaymentRelease(transactionId: number): Promise<void> {
+    const [pendingStatus, processingStatus] = await Promise.all([
+      this.prisma.transactionStatus.findUnique({
+        where: { code: TransactionStatusCode.PENDING },
+      }),
+      this.prisma.transactionStatus.findUnique({
+        where: { code: TransactionStatusCode.PROCESSING },
+      }),
+    ]);
+
+    if (!pendingStatus || !processingStatus) {
+      throw transactionStatusNotFound();
+    }
+
+    await this.prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        transactionStatusId: processingStatus.id,
+      },
+      data: {
+        transactionStatusId: pendingStatus.id,
+      },
+    });
+  }
+
+  private async persistPaymentFinalization(
+    command: FinalizePaymentCommand,
+  ): Promise<PayTransactionResponse> {
+    const [
+      transactionStatus,
+      orderStatus,
+      processingTxStatus,
+      pendingOrderStatus,
+    ] = await Promise.all([
+      this.prisma.transactionStatus.findUnique({
+        where: { code: command.transactionStatusCode },
+      }),
+      this.prisma.orderStatus.findUnique({
+        where: { code: command.orderStatusCode },
+      }),
+      this.prisma.transactionStatus.findUnique({
+        where: { code: TransactionStatusCode.PROCESSING },
+      }),
+      this.prisma.orderStatus.findUnique({
+        where: { code: OrderStatusCode.PENDING },
+      }),
+    ]);
+
+    if (!transactionStatus) {
+      throw transactionStatusNotFound();
+    }
+    if (!orderStatus) {
+      throw orderStatusNotFound();
+    }
+    if (!processingTxStatus) {
+      throw transactionStatusNotFound();
+    }
+    if (!pendingOrderStatus) {
+      throw orderStatusNotFound();
+    }
+
+    // Commit the terminal transaction status first so a later order mismatch
+    // cannot roll it back to PROCESSING after the provider already charged.
+    const claimedTx = await this.prisma.transaction.updateMany({
+      where: {
+        id: command.transactionId,
+        transactionStatusId: processingTxStatus.id,
+      },
+      data: {
+        transactionStatusId: transactionStatus.id,
+        providerRef: command.providerRef,
+      },
+    });
+
+    if (claimedTx.count === 0) {
+      const existing = await this.prisma.transaction.findUnique({
+        where: { id: command.transactionId },
+        include: {
+          ...transactionInclude,
+          order: { include: orderInclude },
+        },
+      });
+
+      if (!existing) {
+        throw orderPersistenceFailed();
+      }
+
+      return {
+        order: mapPrismaOrderToDomain(existing.order),
+        transaction: mapPrismaTransactionToDomain(existing),
+        replayed: true,
+      };
+    }
+
+    const claimedOrder = await this.prisma.order.updateMany({
+      where: {
+        id: command.orderId,
+        orderStatusId: pendingOrderStatus.id,
+      },
+      data: { orderStatusId: orderStatus.id },
+    });
+
+    if (claimedOrder.count !== 1) {
+      // Terminal tx kept; do not resurrect a non-PENDING order (oversell risk).
+      throw transactionNotPayable();
+    }
+
+    const finalized = await this.prisma.transaction.findUniqueOrThrow({
+      where: { id: command.transactionId },
+      include: {
+        ...transactionInclude,
+        order: { include: orderInclude },
+      },
+    });
+
+    return {
+      order: mapPrismaOrderToDomain(finalized.order),
+      transaction: mapPrismaTransactionToDomain(finalized),
+      replayed: false,
+    };
   }
 
   private async persistPending(

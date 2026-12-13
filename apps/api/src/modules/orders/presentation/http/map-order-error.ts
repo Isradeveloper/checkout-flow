@@ -2,6 +2,7 @@ import {
   ConflictException,
   HttpException,
   InternalServerErrorException,
+  NotFoundException,
 } from '@nestjs/common';
 import {
   OrderErrorCode,
@@ -17,6 +18,16 @@ export const mapOrderErrorToHttp = (error: OrderError): HttpException => {
         issues: error.issues,
       });
     case OrderErrorCode.IDEMPOTENCY_KEY_REUSED:
+      return new ConflictException({
+        message: error.message,
+        code: error.code,
+      });
+    case OrderErrorCode.TRANSACTION_NOT_FOUND:
+      return new NotFoundException({
+        message: error.message,
+        code: error.code,
+      });
+    case OrderErrorCode.TRANSACTION_NOT_PAYABLE:
       return new ConflictException({
         message: error.message,
         code: error.code,

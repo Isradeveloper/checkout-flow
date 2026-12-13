@@ -26,6 +26,8 @@ export const OrderErrorCode = {
   TRANSACTION_STATUS_NOT_FOUND: 'TRANSACTION_STATUS_NOT_FOUND',
   TRANSACTION_TYPE_NOT_FOUND: 'TRANSACTION_TYPE_NOT_FOUND',
   PAYMENT_PROVIDER_NOT_FOUND: 'PAYMENT_PROVIDER_NOT_FOUND',
+  TRANSACTION_NOT_FOUND: 'TRANSACTION_NOT_FOUND',
+  TRANSACTION_NOT_PAYABLE: 'TRANSACTION_NOT_PAYABLE',
 } as const;
 
 export type OrderErrorCode =
@@ -59,6 +61,14 @@ export type OrderError =
     }
   | {
       code: typeof OrderErrorCode.PAYMENT_PROVIDER_NOT_FOUND;
+      message: string;
+    }
+  | {
+      code: typeof OrderErrorCode.TRANSACTION_NOT_FOUND;
+      message: string;
+    }
+  | {
+      code: typeof OrderErrorCode.TRANSACTION_NOT_PAYABLE;
       message: string;
     };
 
@@ -96,6 +106,16 @@ export const transactionTypeNotFound = (): OrderError => ({
 export const paymentProviderNotFound = (): OrderError => ({
   code: OrderErrorCode.PAYMENT_PROVIDER_NOT_FOUND,
   message: 'Required payment provider was not found',
+});
+
+export const transactionNotFound = (): OrderError => ({
+  code: OrderErrorCode.TRANSACTION_NOT_FOUND,
+  message: 'Transaction was not found',
+});
+
+export const transactionNotPayable = (): OrderError => ({
+  code: OrderErrorCode.TRANSACTION_NOT_PAYABLE,
+  message: 'Transaction cannot be paid in its current status',
 });
 
 export const productNotFoundIssue = (params: {
