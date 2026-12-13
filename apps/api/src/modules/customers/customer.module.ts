@@ -13,6 +13,6 @@ import { CustomerController } from './presentation/customer.controller.js';
       useClass: PrismaCustomerRepository,
     },
   ],
-  exports: [UpsertCustomerUseCase],
+  exports: [UpsertCustomerUseCase, CUSTOMER_REPOSITORY_PORT],
 })
 export class CustomerModule {}
