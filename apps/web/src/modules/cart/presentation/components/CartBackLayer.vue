@@ -133,15 +133,15 @@ function clearBag() {
 
     <div
       v-if="cart.items.length > 0"
-      class="mt-5 flex flex-col gap-4 border-t border-white/25 pt-4 sm:flex-row sm:items-center sm:justify-between"
+      class="mt-5 flex flex-col items-end gap-4 border-t border-white/25 pt-4 sm:flex-row sm:items-center sm:justify-between"
     >
-      <div>
+      <div class="text-right sm:text-left">
         <p class="text-xs font-semibold tracking-[0.18em] text-white/70">TOTAL</p>
         <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
           {{ formatCOP(totalAmount) }}
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center justify-end gap-3">
         <button
           type="button"
           class="rounded-xl border border-white/35 px-5 py-3 text-base font-semibold text-white transition hover:bg-white/10"
@@ -152,7 +152,7 @@ function clearBag() {
         </button>
         <button
           type="button"
-          class="rounded-xl bg-white px-5 py-3 text-base font-semibold text-indigo-700 transition hover:bg-indigo-50"
+          class="rounded-xl bg-primary px-5 py-3 text-base font-semibold text-primary-foreground transition hover:bg-primary/90"
         >
           Checkout
         </button>
