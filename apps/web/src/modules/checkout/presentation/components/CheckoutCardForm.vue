@@ -5,11 +5,15 @@ import {
   CARD_CVV_MAX_LENGTH,
   CARD_NUMBER_DISPLAY_MAX_LENGTH,
   CARD_NUMBER_MAX_LENGTH,
+  detectCardBrand,
   formatCardExpiryInput,
   formatCardNumberInput,
   onlyDigits,
 } from '@checkout-flow/validation'
 import type { CardDraft, CardField } from '../../domain/card'
+import { getCardBrandIcon } from './card-brand-icons'
+import CheckoutCardBrandIcon from './CheckoutCardBrandIcon.vue'
+import CheckoutCardBrandList from './CheckoutCardBrandList.vue'
 import FormField from '@/shared/presentation/components/FormField.vue'
 import FormSection from '@/shared/presentation/components/FormSection.vue'
 import { useTouchedFields } from '@/shared/presentation/composables/use-touched-fields'
@@ -22,6 +26,7 @@ const errors = computed(
 )
 
 const displayNumber = computed(() => formatCardNumberInput(card.value.number))
+const matchedIcon = computed(() => getCardBrandIcon(detectCardBrand(card.value.number)))
 
 const { markTouched, fieldError } = useTouchedFields<CardField>(errors)
 
@@ -39,26 +44,38 @@ function updateField(field: CardField, value: string) {
 
 <template>
   <FormSection title="Card" title-id="card-section-title">
-    <FormField
-      id="card-number"
-      label="Card number"
-      required
-      inputmode="numeric"
-      autocomplete="cc-number"
-      placeholder="4111 1111 1111 1111"
-      :model-value="displayNumber"
-      :maxlength="CARD_NUMBER_DISPLAY_MAX_LENGTH"
-      :error="fieldError('number')"
-      @update:model-value="updateField('number', $event)"
-      @blur="markTouched('number')"
-    />
+    <div class="space-y-1.5">
+      <CheckoutCardBrandList :active-brand="matchedIcon?.brand ?? null" />
+
+      <FormField
+        id="card-number"
+        label="Card number"
+        required
+        inputmode="numeric"
+        autocomplete="cc-number"
+        placeholder="4111 1111 1111 1111"
+        :model-value="displayNumber"
+        :maxlength="CARD_NUMBER_DISPLAY_MAX_LENGTH"
+        :error="fieldError('number')"
+        @update:model-value="updateField('number', $event)"
+        @blur="markTouched('number')"
+      >
+        <template v-if="matchedIcon" #trailing>
+          <CheckoutCardBrandIcon
+            :provider="matchedIcon.slug"
+            :title="matchedIcon.label"
+            :size="20"
+          />
+        </template>
+      </FormField>
+    </div>
 
     <FormField
       id="card-holderName"
       label="Cardholder name"
       required
       autocomplete="cc-name"
-      placeholder="Ada Lovelace"
+      placeholder="John Doe"
       :model-value="card.holderName"
       :error="fieldError('holderName')"
       @update:model-value="updateField('holderName', $event)"
@@ -68,7 +85,7 @@ function updateField(field: CardField, value: string) {
     <div class="grid gap-3 sm:grid-cols-2">
       <FormField
         id="card-expiry"
-        label="Expiry"
+        label="Expiry Date"
         required
         inputmode="numeric"
         autocomplete="cc-exp"
