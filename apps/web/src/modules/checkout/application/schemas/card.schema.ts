@@ -41,8 +41,8 @@ export function createCardDraftSchema(now: Date = new Date()) {
         return String(value).trim()
       })
       .messages({
-        'string.empty': 'Expiry is required',
-        'any.required': 'Expiry is required',
+        'string.empty': 'Expiry Date is required',
+        'any.required': 'Expiry Date is required',
         'string.pattern.base': CARD_EXPIRY_FORMAT_MESSAGE,
         'card.expiry.expired': CARD_EXPIRY_EXPIRED_MESSAGE,
       }),

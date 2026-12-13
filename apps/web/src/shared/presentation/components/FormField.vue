@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import { computed, useId } from 'vue'
+import { computed, useId, useSlots } from 'vue'
 import { cn } from 'cn'
 import { Input } from '@/shared/presentation/components/ui/input'
 import { Label } from '@/shared/presentation/components/ui/label'
@@ -32,10 +32,12 @@ const emit = defineEmits<{
   blur: []
 }>()
 
+const slots = useSlots()
 const generatedId = useId()
 const fieldId = computed(() => props.id ?? generatedId)
 const errorId = computed(() => `${fieldId.value}-error`)
 const hasError = computed(() => Boolean(props.error))
+const hasTrailing = computed(() => Boolean(slots.trailing))
 
 function onUpdate(value: string | number) {
   emit('update:modelValue', String(value))
@@ -50,19 +52,29 @@ function onUpdate(value: string | number) {
       <span v-else-if="optional" class="font-normal text-muted-foreground">optional</span>
     </Label>
 
-    <Input
-      :id="fieldId"
-      :model-value="modelValue"
-      :type="type"
-      :inputmode="inputmode"
-      :placeholder="placeholder"
-      :autocomplete="autocomplete"
-      :maxlength="maxlength"
-      :aria-invalid="hasError"
-      :aria-describedby="hasError ? errorId : undefined"
-      @update:model-value="onUpdate"
-      @blur="emit('blur')"
-    />
+    <div class="relative">
+      <Input
+        :id="fieldId"
+        :model-value="modelValue"
+        :type="type"
+        :inputmode="inputmode"
+        :placeholder="placeholder"
+        :autocomplete="autocomplete"
+        :maxlength="maxlength"
+        :aria-invalid="hasError"
+        :aria-describedby="hasError ? errorId : undefined"
+        :class="hasTrailing ? 'pr-12' : undefined"
+        @update:model-value="onUpdate"
+        @blur="emit('blur')"
+      />
+      <div
+        v-if="hasTrailing"
+        class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5"
+        aria-hidden="true"
+      >
+        <slot name="trailing" />
+      </div>
+    </div>
 
     <p v-if="error" :id="errorId" class="text-xs text-destructive" role="alert">
       {{ error }}
