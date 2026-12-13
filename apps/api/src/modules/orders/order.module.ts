@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { ProductModule } from '../products/product.module.js';
+import { ORDER_REPOSITORY_PORT } from './application/ports/persistence/order.repository.port.js';
+import { CreatePendingOrderUseCase } from './application/use-cases/index.js';
+import { PrismaOrderRepository } from './infrastructure/adapters/persistence/prisma.order.repository.js';
+import { OrderController } from './presentation/order.controller.js';
+
+@Module({
+  imports: [ProductModule],
+  controllers: [OrderController],
+  providers: [
+    CreatePendingOrderUseCase,
+    {
+      provide: ORDER_REPOSITORY_PORT,
+      useClass: PrismaOrderRepository,
+    },
+  ],
+})
+export class OrderModule {}
