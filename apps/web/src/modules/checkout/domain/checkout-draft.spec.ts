@@ -37,6 +37,7 @@ describe('checkout draft domain', () => {
         holderName: '',
         expiry: '',
         last4: '1111',
+        brand: null,
       }),
     ).toBe(true)
   })
@@ -74,7 +75,7 @@ describe('checkout draft domain', () => {
     expect(
       shouldClearCheckoutDraft({
         delivery: createEmptyDeliveryDraft(),
-        card: { holderName: '', expiry: '', last4: '1111' },
+        card: { holderName: '', expiry: '', last4: '1111', brand: null },
         step: 'idle',
         isModalOpen: false,
       }),

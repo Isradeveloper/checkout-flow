@@ -41,7 +41,11 @@
   }
 
   .backdrop-front-open {
-    transform: translate3d(0, min(calc(68dvh - 1rem), 544px), 0);
+    transform: translate3d(0, var(--backdrop-reveal, min(calc(78dvh - 1rem), 704px)), 0);
+  }
+
+  .backdrop-front-open-summary {
+    --backdrop-reveal: min(calc(90dvh - 1rem), 904px);
   }
 
   .backdrop-back-content {

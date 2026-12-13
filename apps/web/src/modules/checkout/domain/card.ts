@@ -1,4 +1,9 @@
-import { cardNumberLast4, isCardNumberValid } from '@checkout-flow/validation'
+import {
+  cardNumberLast4,
+  detectCardBrand,
+  isCardNumberValid,
+  type CardBrand,
+} from '@checkout-flow/validation'
 
 export type CardDraft = {
   number: string
@@ -9,12 +14,13 @@ export type CardDraft = {
 
 /**
  * Card fields safe for session storage: no PAN, no CVV.
- * `last4` is display-only metadata from a previous entry.
+ * `last4` / `brand` are display-only metadata from a previous entry.
  */
 export type PersistedCardDraft = {
   holderName: string
   expiry: string
   last4: string | null
+  brand: CardBrand | null
 }
 
 export type CardField = keyof CardDraft
@@ -38,18 +44,26 @@ export function last4FromValidCardNumber(number: string): string | null {
   return cardNumberLast4(number)
 }
 
+/** Brand only from a complete, Luhn-valid PAN — same gate as last4. */
+export function brandFromValidCardNumber(number: string): CardBrand | null {
+  if (!isCardNumberValid(number)) return null
+  return detectCardBrand(number)
+}
+
 /**
  * Builds the persistable card snapshot.
- * Prefer last4 from a valid live PAN; otherwise keep `fallbackLast4` (e.g. restored hint).
+ * Prefer last4/brand from a valid live PAN; otherwise keep fallbacks (e.g. restored hints).
  */
 export function toPersistedCardDraft(
   card: CardDraft,
   fallbackLast4: string | null = null,
+  fallbackBrand: CardBrand | null = null,
 ): PersistedCardDraft {
   return {
     holderName: card.holderName,
     expiry: card.expiry,
     last4: last4FromValidCardNumber(card.number) ?? fallbackLast4,
+    brand: brandFromValidCardNumber(card.number) ?? fallbackBrand,
   }
 }
 

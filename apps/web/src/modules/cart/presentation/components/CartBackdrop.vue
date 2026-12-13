@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useStore } from 'vuex'
+import type { CheckoutStep } from '@/modules/checkout/domain/checkout-draft'
+import CheckoutSummaryBackLayer from '@/modules/checkout/presentation/components/CheckoutSummaryBackLayer.vue'
 import CartBackLayer from './CartBackLayer.vue'
 
 const store = useStore()
 const isCartOpen = computed(() => store.state.cart.isOpen as boolean)
 const isCheckoutModalOpen = computed(() => store.state.checkout.isModalOpen as boolean)
+const checkoutStep = computed(() => store.state.checkout.step as CheckoutStep)
+const showSummary = computed(() => checkoutStep.value === 'summary')
 
 function closeCart() {
+  if (showSummary.value) {
+    store.dispatch('checkout/leaveSummary')
+  }
   store.dispatch('cart/close')
 }
 
@@ -24,6 +31,9 @@ watch(isCartOpen, (open) => {
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  if (checkoutStep.value === 'summary' && !isCartOpen.value) {
+    store.dispatch('cart/open')
+  }
 })
 
 onUnmounted(() => {
@@ -42,24 +52,27 @@ onUnmounted(() => {
     <div class="relative">
       <div
         id="cart-back-layer"
-        class="absolute inset-x-0 top-0 h-[min(68dvh,560px)] overflow-hidden"
+        class="absolute inset-x-0 top-0 overflow-hidden"
+        :class="showSummary ? 'h-[min(90dvh,920px)]' : 'h-[min(78dvh,720px)]'"
         :aria-hidden="!isCartOpen"
       >
         <div
           class="backdrop-back-content h-full"
           :class="{ 'backdrop-back-content-open': isCartOpen }"
         >
-          <CartBackLayer />
+          <CheckoutSummaryBackLayer v-if="showSummary" />
+          <CartBackLayer v-else />
         </div>
       </div>
 
       <div
         class="backdrop-front relative z-10 flex min-h-[calc(100dvh-4rem)] flex-col bg-background will-change-transform"
-        :class="
+        :class="[
           isCartOpen
             ? 'backdrop-front-open cursor-pointer rounded-t-[1.5rem] shadow-backdrop-front'
-            : 'rounded-none shadow-none'
-        "
+            : 'rounded-none shadow-none',
+          isCartOpen && showSummary ? 'backdrop-front-open-summary' : '',
+        ]"
         :aria-hidden="isCartOpen"
         @click="isCartOpen && closeCart()"
       >

@@ -29,6 +29,7 @@ describe('checkoutDraftRepository', () => {
         holderName: 'Ada Lovelace',
         expiry: '12/30',
         last4: '1111',
+        brand: 'visa',
       },
       step: 'form',
       formStep: 'card',
@@ -57,6 +58,7 @@ describe('checkoutDraftRepository', () => {
         holderName: 'Ada Lovelace',
         expiry: '12/30',
         last4: '1111',
+        brand: 'visa',
       },
       step: 'form',
       formStep: 'card',
@@ -94,6 +96,7 @@ describe('checkoutDraftRepository', () => {
       holderName: 'Ada Lovelace',
       expiry: '12/30',
       last4: '1111',
+      brand: null,
     })
 
     const scrubbed = JSON.parse(sessionStorage.getItem(STORAGE_KEY)!)
@@ -101,6 +104,7 @@ describe('checkoutDraftRepository', () => {
       holderName: 'Ada Lovelace',
       expiry: '12/30',
       last4: '1111',
+      brand: null,
     })
     expect(scrubbed.card).not.toHaveProperty('number')
   })
@@ -118,7 +122,7 @@ describe('checkoutDraftRepository', () => {
         zip: null,
         country: null,
       },
-      card: { holderName: '', expiry: '', last4: null },
+      card: { holderName: '', expiry: '', last4: null, brand: null },
       step: 'idle',
       formStep: 'delivery',
       isModalOpen: false,
