@@ -33,6 +33,7 @@
     "db:seed": "prisma db seed --config prisma7.config.ts"
   },
   "dependencies": {
+    "@checkout-flow/catalog": "workspace:*",
     "@checkout-flow/validation": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",

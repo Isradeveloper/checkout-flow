@@ -21,7 +21,7 @@ import {
   type DeliveryDraft,
   type DeliveryFieldErrors,
 } from './domain/delivery'
-import { calculateCheckoutTotals } from './domain/fees'
+import { calculateCheckoutTotals } from '@checkout-flow/catalog'
 import {
   clearCheckoutDraft,
   getCheckoutDraft,

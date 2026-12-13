@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CheckoutTotals } from '../../domain/fees'
+import type { CheckoutTotals } from '@checkout-flow/catalog'
 import { formatCOP } from '@/shared/utils/currency'
 
 defineProps<{

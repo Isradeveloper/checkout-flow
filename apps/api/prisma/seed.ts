@@ -1,4 +1,9 @@
 import 'dotenv/config';
+import {
+  ORDER_STATUSES,
+  TRANSACTION_STATUSES,
+  TRANSACTION_TYPES,
+} from '@checkout-flow/catalog';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Prisma, PrismaClient } from '#prisma';
 
@@ -157,53 +162,34 @@ const products = [
   },
 ];
 
-const orderStatuses = [
-  { code: 'PENDING', name: 'Pending', badgeColor: 'bg-amber-500' },
-  { code: 'PAID', name: 'Paid', badgeColor: 'bg-green-500' },
-  { code: 'CANCELLED', name: 'Cancelled', badgeColor: 'bg-gray-500' },
-  { code: 'FAILED', name: 'Failed', badgeColor: 'bg-red-500' },
-] as const;
-
-const transactionStatuses = [
-  { code: 'PENDING', name: 'Pending', badgeColor: 'bg-amber-500' },
-  { code: 'APPROVED', name: 'Approved', badgeColor: 'bg-green-500' },
-  { code: 'DECLINED', name: 'Declined', badgeColor: 'bg-red-500' },
-  { code: 'VOIDED', name: 'Voided', badgeColor: 'bg-gray-500' },
-  { code: 'ERROR', name: 'Error', badgeColor: 'bg-red-500' },
-] as const;
-
-const transactionTypes = [
-  { code: 'PAYMENT', name: 'Payment' },
-  { code: 'REFUND', name: 'Refund' },
-] as const;
-
 async function seedCatalogs(tx: SeedClient) {
-  for (const status of orderStatuses) {
+  for (const status of ORDER_STATUSES) {
     const row = await tx.orderStatus.upsert({
       where: { code: status.code },
       update: { name: status.name, badgeColor: status.badgeColor },
-      create: status,
+      create: { ...status },
     });
     console.log(`Seeded order status: ${row.code}`);
   }
 
-  for (const status of transactionStatuses) {
+  for (const status of TRANSACTION_STATUSES) {
     const row = await tx.transactionStatus.upsert({
       where: { code: status.code },
       update: { name: status.name, badgeColor: status.badgeColor },
-      create: status,
+      create: { ...status },
     });
     console.log(`Seeded transaction status: ${row.code}`);
   }
 
-  for (const type of transactionTypes) {
+  for (const type of TRANSACTION_TYPES) {
     const row = await tx.transactionType.upsert({
       where: { code: type.code },
       update: { name: type.name },
-      create: type,
+      create: { ...type },
     });
     console.log(`Seeded transaction type: ${row.code}`);
   }
+
 }
 
 async function seedProducts(tx: SeedClient) {
