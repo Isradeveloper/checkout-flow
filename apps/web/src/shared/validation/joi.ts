@@ -3,7 +3,7 @@ import {
   PHONE_E164_SPACED_PATTERN,
 } from '@checkout-flow/validation'
 import Joi from 'joi'
-import { DIGITS_OR_EMPTY_PATTERN } from '@/shared/utils/digits'
+import { DIGITS_OR_EMPTY_PATTERN } from '@checkout-flow/validation'
 
 const requiredMessages = (label: string) => ({
   'string.empty': `${label} is required`,

@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
+import type { CheckoutFormStep } from '../../store'
+import CheckoutCardForm from './CheckoutCardForm.vue'
 import CheckoutDeliveryForm from './CheckoutDeliveryForm.vue'
 import AppModal from '@/shared/presentation/components/AppModal.vue'
-import { Button } from '@/shared/presentation/components/ui/button'
+import {
+  AppWizard,
+  AppWizardFooter,
+  type WizardStep,
+} from '@/shared/presentation/components/wizard'
+
+const FORM_STEPS: WizardStep[] = [
+  { id: 'delivery', label: 'Delivery' },
+  { id: 'card', label: 'Card' },
+]
 
 const store = useStore()
 
@@ -14,10 +25,27 @@ const isOpen = computed({
   },
 })
 
-const canContinue = computed(() => store.getters['checkout/isDeliveryValid'] as boolean)
+const formStep = computed(() => store.state.checkout.formStep as CheckoutFormStep)
+
+const canAdvance = computed(() => store.getters['checkout/canAdvanceFormStep'] as boolean)
+const canContinue = computed(() => store.getters['checkout/canContinue'] as boolean)
+
+const description = computed(() =>
+  formStep.value === 'delivery'
+    ? 'Step 1 of 2 — where should we deliver your order?'
+    : 'Step 2 of 2 — enter your card details to continue.',
+)
 
 function close() {
   store.dispatch('checkout/closeModal')
+}
+
+function goNext() {
+  store.dispatch('checkout/nextFormStep')
+}
+
+function goBack() {
+  store.dispatch('checkout/previousFormStep')
 }
 </script>
 
@@ -25,14 +53,30 @@ function close() {
   <AppModal
     v-model:open="isOpen"
     title="Pay with credit card"
-    description="Complete delivery details to continue to payment."
+    :description="description"
     class="sm:max-w-xl"
   >
-    <CheckoutDeliveryForm />
+    <AppWizard :step="formStep" :steps="FORM_STEPS" aria-label="Checkout steps">
+      <template #delivery>
+        <CheckoutDeliveryForm />
+      </template>
+      <template #card>
+        <CheckoutCardForm />
+      </template>
+    </AppWizard>
 
     <template #footer>
-      <Button type="button" variant="outline" @click="close">Close</Button>
-      <Button type="button" :disabled="!canContinue">Continue</Button>
+      <AppWizardFooter
+        :step="formStep"
+        :steps="FORM_STEPS"
+        :can-advance="canAdvance"
+        :can-finish="canContinue"
+        finish-label="Continue"
+        cancel-label="Close"
+        @next="goNext"
+        @back="goBack"
+        @cancel="close"
+      />
     </template>
   </AppModal>
 </template>

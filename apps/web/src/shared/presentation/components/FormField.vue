@@ -17,6 +17,7 @@ const props = withDefaults(
     inputmode?: string
     placeholder?: string
     autocomplete?: string
+    maxlength?: number
     class?: HTMLAttributes['class']
   }>(),
   {
@@ -56,6 +57,7 @@ function onUpdate(value: string | number) {
       :inputmode="inputmode"
       :placeholder="placeholder"
       :autocomplete="autocomplete"
+      :maxlength="maxlength"
       :aria-invalid="hasError"
       :aria-describedby="hasError ? errorId : undefined"
       @update:model-value="onUpdate"
