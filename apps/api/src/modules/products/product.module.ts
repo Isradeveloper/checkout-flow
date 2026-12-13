@@ -23,5 +23,6 @@ import { ProductController } from './presentation/product.controller.js';
       useClass: PrismaProductRepository,
     },
   ],
+  exports: [PRODUCT_REPOSITORY_PORT],
 })
 export class ProductModule {}

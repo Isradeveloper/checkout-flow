@@ -24,6 +24,7 @@ import {
   toCreateProductCommand,
   toUpdateProductCommand,
 } from './mappers/product-command.mapper.js';
+import { toProductResponse } from './mappers/product-response.mapper.js';
 
 @Controller('products')
 export class ProductController {
@@ -38,13 +39,14 @@ export class ProductController {
   @Get()
   async findAll() {
     const result = await this.findAllProductsUseCase.execute();
-    return unwrapResult(result, mapProductErrorToHttp);
+    const products = unwrapResult(result, mapProductErrorToHttp);
+    return products.map(toProductResponse);
   }
 
   @Get(':uid')
   async findByUid(@Param('uid', ParseUUIDPipe) uid: string) {
     const result = await this.findProductByUidUseCase.execute(uid);
-    return unwrapResult(result, mapProductErrorToHttp);
+    return toProductResponse(unwrapResult(result, mapProductErrorToHttp));
   }
 
   @Post()
@@ -52,7 +54,7 @@ export class ProductController {
     const result = await this.createProductUseCase.execute(
       toCreateProductCommand(createProductDto),
     );
-    return unwrapResult(result, mapProductErrorToHttp);
+    return toProductResponse(unwrapResult(result, mapProductErrorToHttp));
   }
 
   @Patch(':uid')
@@ -63,7 +65,7 @@ export class ProductController {
     const result = await this.updateProductUseCase.execute(
       toUpdateProductCommand(uid, updateProductDto),
     );
-    return unwrapResult(result, mapProductErrorToHttp);
+    return toProductResponse(unwrapResult(result, mapProductErrorToHttp));
   }
 
   @Delete(':uid')
