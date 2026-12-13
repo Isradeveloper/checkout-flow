@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import type { CheckoutFormStep } from '../../store'
+import type { CheckoutFormStep } from '../../domain/checkout-draft'
 import CheckoutCardForm from './CheckoutCardForm.vue'
 import CheckoutDeliveryForm from './CheckoutDeliveryForm.vue'
 import AppModal from '@/shared/presentation/components/AppModal.vue'

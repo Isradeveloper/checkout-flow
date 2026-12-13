@@ -21,12 +21,16 @@ import { useTouchedFields } from '@/shared/presentation/composables/use-touched-
 const store = useStore()
 
 const card = computed(() => store.state.checkout.draft.card as CardDraft)
+const cardLast4 = computed(() => store.state.checkout.cardLast4 as string | null)
 const errors = computed(
   () => store.state.checkout.cardErrors as Partial<Record<CardField, string>>,
 )
 
 const displayNumber = computed(() => formatCardNumberInput(card.value.number))
 const matchedIcon = computed(() => getCardBrandIcon(detectCardBrand(card.value.number)))
+const previousCardHint = computed(() =>
+  !card.value.number && cardLast4.value ? `Previously ending in ${cardLast4.value}` : null,
+)
 
 const { markTouched, fieldError } = useTouchedFields<CardField>(errors)
 
@@ -68,6 +72,10 @@ function updateField(field: CardField, value: string) {
           />
         </template>
       </FormField>
+
+      <p v-if="previousCardHint" class="text-muted-foreground text-xs">
+        {{ previousCardHint }}
+      </p>
     </div>
 
     <FormField
