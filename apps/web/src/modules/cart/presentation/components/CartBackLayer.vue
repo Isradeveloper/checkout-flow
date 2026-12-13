@@ -29,6 +29,10 @@ function removeItem(item: CartItem) {
 function clearBag() {
   store.dispatch('cart/clear')
 }
+
+function openCheckout() {
+  store.dispatch('checkout/openForm')
+}
 </script>
 
 <template>
@@ -153,8 +157,9 @@ function clearBag() {
         <button
           type="button"
           class="rounded-xl bg-primary px-5 py-3 text-base font-semibold text-primary-foreground transition hover:bg-primary/90"
+          @click="openCheckout"
         >
-          Checkout
+          Pay with credit card
         </button>
       </div>
     </div>
