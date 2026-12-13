@@ -1,5 +1,6 @@
 export const TransactionStatusCode = {
   PENDING: 'PENDING',
+  PROCESSING: 'PROCESSING',
   APPROVED: 'APPROVED',
   DECLINED: 'DECLINED',
   VOIDED: 'VOIDED',
@@ -14,6 +15,11 @@ export const TRANSACTION_STATUSES = [
     code: TransactionStatusCode.PENDING,
     name: 'Pending',
     badgeColor: 'bg-amber-500',
+  },
+  {
+    code: TransactionStatusCode.PROCESSING,
+    name: 'Processing',
+    badgeColor: 'bg-blue-500',
   },
   {
     code: TransactionStatusCode.APPROVED,

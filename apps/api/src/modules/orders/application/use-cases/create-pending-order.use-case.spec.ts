@@ -24,6 +24,10 @@ class FakeProductRepository extends ProductRepositoryPort {
 class FakeOrderRepository extends OrderRepositoryPort {
   releaseExpiredReservations = vi.fn();
   createPending = vi.fn();
+  findTransactionForPayment = vi.fn();
+  claimPaymentAttempt = vi.fn();
+  releasePaymentAttempt = vi.fn();
+  finalizePayment = vi.fn();
 }
 
 const productA: Product = {

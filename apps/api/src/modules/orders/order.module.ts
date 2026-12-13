@@ -15,5 +15,6 @@ import { OrderController } from './presentation/order.controller.js';
       useClass: PrismaOrderRepository,
     },
   ],
+  exports: [ORDER_REPOSITORY_PORT],
 })
 export class OrderModule {}

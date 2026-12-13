@@ -3,11 +3,18 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { CustomerModule } from './modules/customers/customer.module.js';
 import { OrderModule } from './modules/orders/order.module.js';
+import { PaymentModule } from './modules/payments/payment.module.js';
 import { ProductModule } from './modules/products/product.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
-  imports: [PrismaModule, ProductModule, CustomerModule, OrderModule],
+  imports: [
+    PrismaModule,
+    ProductModule,
+    CustomerModule,
+    OrderModule,
+    PaymentModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
