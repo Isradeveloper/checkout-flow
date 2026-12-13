@@ -1,11 +1,13 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '#prisma';
+import { Prisma, PrismaClient } from '#prisma';
 
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL,
 });
 const prisma = new PrismaClient({ adapter });
+
+type SeedClient = Prisma.TransactionClient;
 
 const products = [
   {
@@ -155,24 +157,73 @@ const products = [
   },
 ];
 
-async function main() {
+const orderStatuses = [
+  { code: 'PENDING', name: 'Pending', badgeColor: 'bg-amber-500' },
+  { code: 'PAID', name: 'Paid', badgeColor: 'bg-green-500' },
+  { code: 'CANCELLED', name: 'Cancelled', badgeColor: 'bg-gray-500' },
+  { code: 'FAILED', name: 'Failed', badgeColor: 'bg-red-500' },
+] as const;
+
+const transactionStatuses = [
+  { code: 'PENDING', name: 'Pending', badgeColor: 'bg-amber-500' },
+  { code: 'APPROVED', name: 'Approved', badgeColor: 'bg-green-500' },
+  { code: 'DECLINED', name: 'Declined', badgeColor: 'bg-red-500' },
+  { code: 'VOIDED', name: 'Voided', badgeColor: 'bg-gray-500' },
+  { code: 'ERROR', name: 'Error', badgeColor: 'bg-red-500' },
+] as const;
+
+const transactionTypes = [
+  { code: 'PAYMENT', name: 'Payment' },
+  { code: 'REFUND', name: 'Refund' },
+] as const;
+
+async function seedCatalogs(tx: SeedClient) {
+  for (const status of orderStatuses) {
+    const row = await tx.orderStatus.upsert({
+      where: { code: status.code },
+      update: { name: status.name, badgeColor: status.badgeColor },
+      create: status,
+    });
+    console.log(`Seeded order status: ${row.code}`);
+  }
+
+  for (const status of transactionStatuses) {
+    const row = await tx.transactionStatus.upsert({
+      where: { code: status.code },
+      update: { name: status.name, badgeColor: status.badgeColor },
+      create: status,
+    });
+    console.log(`Seeded transaction status: ${row.code}`);
+  }
+
+  for (const type of transactionTypes) {
+    const row = await tx.transactionType.upsert({
+      where: { code: type.code },
+      update: { name: type.name },
+      create: type,
+    });
+    console.log(`Seeded transaction type: ${row.code}`);
+  }
+}
+
+async function seedProducts(tx: SeedClient) {
   const keepSkus = products.map((product) => product.sku);
 
-  await prisma.image.deleteMany({
+  await tx.image.deleteMany({
     where: {
       product: {
         sku: { notIn: keepSkus },
       },
     },
   });
-  await prisma.product.deleteMany({
+  await tx.product.deleteMany({
     where: {
       sku: { notIn: keepSkus },
     },
   });
 
   for (const product of products) {
-    const created = await prisma.product.upsert({
+    const created = await tx.product.upsert({
       where: { sku: product.sku },
       update: {
         name: product.name,
@@ -198,6 +249,16 @@ async function main() {
     });
     console.log(`Seeded product: ${created.sku} (${created.name})`);
   }
+}
+
+async function main() {
+  await prisma.$transaction(
+    async (tx) => {
+      await seedCatalogs(tx);
+      await seedProducts(tx);
+    },
+    { timeout: 60_000 },
+  );
 }
 
 main()
