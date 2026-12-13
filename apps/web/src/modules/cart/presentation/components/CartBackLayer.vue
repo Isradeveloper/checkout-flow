@@ -8,6 +8,7 @@ import { onProductImageError } from '@/shared/utils/image'
 const store = useStore()
 const cart = computed(() => store.state.cart.cart as Cart)
 const totalAmount = computed(() => store.getters['cart/totalAmount'] as number)
+const canContinueCheckout = computed(() => store.getters['checkout/canContinue'] as boolean)
 
 function maxQuantityFor(item: CartItem): number {
   const liveStock = store.getters['cart/stockFor'](item.productUid) as number | null
@@ -32,6 +33,10 @@ function clearBag() {
 
 function openCheckout() {
   store.dispatch('checkout/openForm')
+}
+
+function reviewSummary() {
+  store.dispatch('checkout/continueToSummary')
 }
 </script>
 
@@ -155,11 +160,19 @@ function openCheckout() {
           Clear bag
         </button>
         <button
+          v-if="canContinueCheckout"
           type="button"
-          class="rounded-xl bg-primary px-5 py-3 text-base font-semibold text-primary-foreground transition hover:bg-primary/90"
+          class="rounded-xl border border-white/35 px-5 py-3 text-base font-semibold text-white transition hover:bg-white/10"
           @click="openCheckout"
         >
-          Pay with credit card
+          Edit payment
+        </button>
+        <button
+          type="button"
+          class="rounded-xl bg-primary px-5 py-3 text-base font-semibold text-primary-foreground transition hover:bg-primary/90"
+          @click="canContinueCheckout ? reviewSummary() : openCheckout()"
+        >
+          {{ canContinueCheckout ? 'Review order' : 'Pay with credit card' }}
         </button>
       </div>
     </div>

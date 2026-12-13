@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromPersistedCardDraft, toPersistedCardDraft } from './card'
 
 describe('persisted card draft helpers', () => {
-  it('keeps holder/expiry and last4, never the PAN or CVV', () => {
+  it('keeps holder/expiry, last4 and brand, never the PAN or CVV', () => {
     expect(
       toPersistedCardDraft({
         number: '4111111111111111',
@@ -14,10 +14,11 @@ describe('persisted card draft helpers', () => {
       holderName: 'Ada Lovelace',
       expiry: '12/30',
       last4: '1111',
+      brand: 'visa',
     })
   })
 
-  it('preserves fallback last4 when the live PAN is empty', () => {
+  it('preserves fallback last4/brand when the live PAN is empty', () => {
     expect(
       toPersistedCardDraft(
         {
@@ -27,29 +28,32 @@ describe('persisted card draft helpers', () => {
           cvv: '',
         },
         '1111',
+        'visa',
       ),
     ).toEqual({
       holderName: 'Ada Lovelace',
       expiry: '12/30',
       last4: '1111',
+      brand: 'visa',
     })
   })
 
-  it('prefers a complete valid PAN last4 over fallback', () => {
-    expect(
-      toPersistedCardDraft(
-        {
-          number: '5555555555554444',
-          holderName: 'Ada',
-          expiry: '12/30',
-          cvv: '',
-        },
-        '1111',
-      ).last4,
-    ).toBe('4444')
+  it('prefers a complete valid PAN last4/brand over fallbacks', () => {
+    const persisted = toPersistedCardDraft(
+      {
+        number: '5555555555554444',
+        holderName: 'Ada',
+        expiry: '12/30',
+        cvv: '',
+      },
+      '1111',
+      'visa',
+    )
+    expect(persisted.last4).toBe('4444')
+    expect(persisted.brand).toBe('mastercard')
   })
 
-  it('keeps fallback last4 while the user is mid-typing an incomplete PAN', () => {
+  it('keeps fallback last4/brand while the user is mid-typing an incomplete PAN', () => {
     expect(
       toPersistedCardDraft(
         {
@@ -59,8 +63,14 @@ describe('persisted card draft helpers', () => {
           cvv: '',
         },
         '1111',
-      ).last4,
-    ).toBe('1111')
+        'visa',
+      ),
+    ).toEqual({
+      holderName: 'Ada Lovelace',
+      expiry: '12/30',
+      last4: '1111',
+      brand: 'visa',
+    })
   })
 
   it('restores holder/expiry with empty number and CVV', () => {
@@ -69,6 +79,7 @@ describe('persisted card draft helpers', () => {
         holderName: 'Ada Lovelace',
         expiry: '12/30',
         last4: '1111',
+        brand: 'visa',
       }),
     ).toEqual({
       number: '',
@@ -78,14 +89,19 @@ describe('persisted card draft helpers', () => {
     })
   })
 
-  it('stores null last4 when the PAN is incomplete and no fallback', () => {
+  it('stores null last4/brand when the PAN is incomplete and no fallback', () => {
     expect(
       toPersistedCardDraft({
         number: '411',
         holderName: 'Ada',
         expiry: '',
         cvv: '',
-      }).last4,
-    ).toBeNull()
+      }),
+    ).toEqual({
+      holderName: 'Ada',
+      expiry: '',
+      last4: null,
+      brand: null,
+    })
   })
 })

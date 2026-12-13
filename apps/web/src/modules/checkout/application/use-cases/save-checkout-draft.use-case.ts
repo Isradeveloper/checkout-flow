@@ -1,3 +1,4 @@
+import type { CardBrand } from '@checkout-flow/validation'
 import { ok, type Result } from 'neverthrow'
 import type { CardDraft } from '../../domain/card'
 import { toPersistedCardDraft } from '../../domain/card'
@@ -14,13 +15,15 @@ export type SaveCheckoutDraftInput = CheckoutDraftUiSnapshot & {
   card: CardDraft
   /** Restored/display last4 when the live PAN is empty. */
   cardLast4: string | null
+  /** Restored/display brand when the live PAN is empty. */
+  cardBrand: CardBrand | null
 }
 
 export class SaveCheckoutDraftUseCase {
   constructor(private readonly checkoutDraftRepository: CheckoutDraftRepositoryPort) {}
 
   execute(input: SaveCheckoutDraftInput): Result<void, CheckoutError> {
-    const card = toPersistedCardDraft(input.card, input.cardLast4)
+    const card = toPersistedCardDraft(input.card, input.cardLast4, input.cardBrand)
 
     if (
       shouldClearCheckoutDraft({

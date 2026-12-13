@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import type { CheckoutTotals } from '../../domain/fees'
+import { formatCOP } from '@/shared/utils/currency'
+
+defineProps<{
+  totals: CheckoutTotals
+  canPay: boolean
+  payDisabled: boolean
+}>()
+
+defineEmits<{
+  pay: []
+}>()
+</script>
+
+<template>
+  <div class="mt-8 space-y-5 border-t border-white/25 pt-6">
+    <dl class="max-w-md space-y-3 text-sm sm:ml-auto">
+      <div class="flex items-center justify-between gap-8">
+        <dt class="text-white/70">Subtotal</dt>
+        <dd class="tabular-nums font-medium text-white">{{ formatCOP(totals.subtotal) }}</dd>
+      </div>
+      <div class="flex items-center justify-between gap-8">
+        <dt class="text-white/70">Base fee</dt>
+        <dd class="tabular-nums font-medium text-white">{{ formatCOP(totals.baseFee) }}</dd>
+      </div>
+      <div class="flex items-center justify-between gap-8">
+        <dt class="text-white/70">Delivery fee</dt>
+        <dd class="tabular-nums font-medium text-white">{{ formatCOP(totals.deliveryFee) }}</dd>
+      </div>
+    </dl>
+
+    <p v-if="!canPay" class="text-sm text-white/70 sm:text-right">
+      Update delivery or payment details before paying.
+    </p>
+
+    <div
+      class="flex flex-col gap-5 border-t border-white/15 pt-5 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div>
+        <p class="text-xs font-semibold tracking-[0.18em] text-white/70">TOTAL</p>
+        <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-white">
+          {{ formatCOP(totals.total) }}
+        </p>
+      </div>
+      <button
+        type="button"
+        class="rounded-xl bg-primary px-8 py-3.5 text-base font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+        :disabled="payDisabled"
+        @click="$emit('pay')"
+      >
+        Pay
+      </button>
+    </div>
+  </div>
+</template>

@@ -47,6 +47,10 @@ function goNext() {
 function goBack() {
   store.dispatch('checkout/previousFormStep')
 }
+
+function finish() {
+  store.dispatch('checkout/continueToSummary')
+}
 </script>
 
 <template>
@@ -75,6 +79,7 @@ function goBack() {
         cancel-label="Close"
         @next="goNext"
         @back="goBack"
+        @finish="finish"
         @cancel="close"
       />
     </template>

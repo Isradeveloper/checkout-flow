@@ -1,6 +1,10 @@
 import type { Result } from 'neverthrow'
 import type { Commit, Module } from 'vuex'
+import { toast } from 'vue-sonner'
+import type { Cart } from '@/modules/cart/domain/cart'
+import type { CardBrand } from '@checkout-flow/validation'
 import {
+  brandFromValidCardNumber,
   createEmptyCardDraft,
   fromPersistedCardDraft,
   last4FromValidCardNumber,
@@ -17,6 +21,7 @@ import {
   type DeliveryDraft,
   type DeliveryFieldErrors,
 } from './domain/delivery'
+import { calculateCheckoutTotals } from './domain/fees'
 import {
   clearCheckoutDraft,
   getCheckoutDraft,
@@ -25,6 +30,12 @@ import {
   validateDeliveryDraft,
 } from './usecases'
 
+type CheckoutRootState = {
+  cart: {
+    cart: Cart
+  }
+}
+
 export type { CheckoutDraft, CheckoutFormStep, CheckoutStep }
 
 export type CheckoutState = {
@@ -32,8 +43,9 @@ export type CheckoutState = {
   formStep: CheckoutFormStep
   isModalOpen: boolean
   draft: CheckoutDraft
-  /** Display-only hint from a previous session (never the full PAN). */
+  /** Display-only hints from a previous session (never the full PAN). */
   cardLast4: string | null
+  cardBrand: CardBrand | null
   deliveryErrors: DeliveryFieldErrors
   cardErrors: CardFieldErrors
   isDeliveryValid: boolean
@@ -76,6 +88,7 @@ function emptyState(): CheckoutState {
       card: createEmptyCardDraft(),
     },
     cardLast4: null,
+    cardBrand: null,
     deliveryErrors: {},
     cardErrors: {},
     isDeliveryValid: false,
@@ -99,6 +112,7 @@ function createInitialState(): CheckoutState {
     isModalOpen: snapshot.isModalOpen,
     draft: { delivery, card },
     cardLast4: snapshot.card.last4,
+    cardBrand: snapshot.card.brand,
     deliveryErrors: deliveryResult.isErr() ? deliveryResult.error.fieldErrors : {},
     cardErrors: cardResult.isErr() ? cardResult.error.fieldErrors : {},
     isDeliveryValid: deliveryResult.isOk(),
@@ -111,13 +125,14 @@ function persistState(state: CheckoutState) {
     delivery: state.draft.delivery,
     card: state.draft.card,
     cardLast4: state.cardLast4,
+    cardBrand: state.cardBrand,
     step: state.step,
     formStep: state.formStep,
     isModalOpen: state.isModalOpen,
   })
 }
 
-export const checkoutModule: Module<CheckoutState, unknown> = {
+export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
   namespaced: true,
 
   state: (): CheckoutState => createInitialState(),
@@ -130,6 +145,8 @@ export const checkoutModule: Module<CheckoutState, unknown> = {
       if (state.formStep === 'delivery') return state.isDeliveryValid
       return state.isCardValid
     },
+    summaryTotals: (_state, _getters, rootState) =>
+      calculateCheckoutTotals(rootState.cart.cart.totalAmount),
   },
 
   mutations: {
@@ -154,6 +171,9 @@ export const checkoutModule: Module<CheckoutState, unknown> = {
     setCardLast4(state, cardLast4: string | null) {
       state.cardLast4 = cardLast4
     },
+    setCardBrand(state, cardBrand: CardBrand | null) {
+      state.cardBrand = cardBrand
+    },
     setDeliveryErrors(state, deliveryErrors: DeliveryFieldErrors) {
       state.deliveryErrors = deliveryErrors
     },
@@ -174,8 +194,41 @@ export const checkoutModule: Module<CheckoutState, unknown> = {
       commit('setModalOpen', true)
       persistState(state)
     },
+    /** Reopen the checkout modal on a given step without leaving summary. */
+    editCheckout({ commit, state }, formStep: CheckoutFormStep = 'delivery') {
+      commit('setFormStep', formStep)
+      commit('setModalOpen', true)
+      if (state.step !== 'summary') {
+        commit('setStep', 'form')
+      }
+      persistState(state)
+    },
+    continueToSummary({ commit, state, getters, dispatch }) {
+      if (!getters.canContinue) return
+
+      commit('setModalOpen', false)
+      commit('setStep', 'summary')
+      persistState(state)
+      dispatch('cart/open', undefined, { root: true })
+    },
+    /** Drop summary/form chrome but keep the draft (delivery + card). */
+    leaveSummary({ commit, state }) {
+      if (state.step !== 'summary' && state.step !== 'form') return
+      commit('setModalOpen', false)
+      commit('setStep', 'idle')
+      persistState(state)
+    },
+    /** Leave summary and show the editable bag; draft stays intact. */
+    backToBag({ dispatch }) {
+      dispatch('leaveSummary')
+      dispatch('cart/open', undefined, { root: true })
+    },
+    requestPay() {
+      toast.message('Payment coming soon')
+    },
     closeModal({ commit, state }) {
       commit('setModalOpen', false)
+      // Leaving summary edit keeps the summary backdrop; only abandon from form → idle.
       if (state.step === 'form') {
         commit('setStep', 'idle')
       }
@@ -211,10 +264,12 @@ export const checkoutModule: Module<CheckoutState, unknown> = {
         ...patch,
       }
 
-      // Only replace the restored hint once the user finishes a valid PAN.
-      const derivedLast4 = last4FromValidCardNumber(next.number)
-      if ('number' in patch && derivedLast4) {
-        commit('setCardLast4', derivedLast4)
+      // Only replace restored hints once the user finishes a valid PAN.
+      if ('number' in patch) {
+        const derivedLast4 = last4FromValidCardNumber(next.number)
+        if (derivedLast4) commit('setCardLast4', derivedLast4)
+        const derivedBrand = brandFromValidCardNumber(next.number)
+        if (derivedBrand) commit('setCardBrand', derivedBrand)
       }
 
       applyDraftValidation(commit, validateCardDraft.execute(next), {

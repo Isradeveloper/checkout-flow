@@ -1,4 +1,4 @@
-import { cardNumberLast4 } from '@checkout-flow/validation'
+import { cardNumberLast4, detectCardBrand, type CardBrand } from '@checkout-flow/validation'
 import type {
   CheckoutDraftRepositoryPort,
   CheckoutDraftSnapshot,
@@ -60,15 +60,23 @@ function parseLast4(raw: RawCard): string | null {
   return null
 }
 
+function parseBrand(raw: RawCard): CardBrand | null {
+  const explicit = asNullableString(raw.brand)
+  if (explicit) return explicit
+  if (typeof raw.number === 'string') return detectCardBrand(raw.number)
+  return null
+}
+
 function parseCard(raw: RawCard | undefined): PersistedCardDraft {
   if (!raw || typeof raw !== 'object') {
-    return { holderName: '', expiry: '', last4: null }
+    return { holderName: '', expiry: '', last4: null, brand: null }
   }
 
   return {
     holderName: asString(raw.holderName),
     expiry: asString(raw.expiry),
     last4: parseLast4(raw),
+    brand: parseBrand(raw),
   }
 }
 
@@ -89,6 +97,7 @@ function writeSnapshot(snapshot: CheckoutDraftSnapshot): void {
         holderName: snapshot.card.holderName,
         expiry: snapshot.card.expiry,
         last4: snapshot.card.last4,
+        brand: snapshot.card.brand,
       },
       step: snapshot.step,
       formStep: snapshot.formStep,

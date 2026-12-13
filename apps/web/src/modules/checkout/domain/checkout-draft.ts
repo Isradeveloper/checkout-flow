@@ -32,7 +32,7 @@ export function hasDeliveryDraftContent(delivery: DeliveryDraft): boolean {
 
 /** Content rules for what we actually write to storage (no PAN/CVV). */
 export function hasPersistedCardDraftContent(card: PersistedCardDraft): boolean {
-  return hasText(card.holderName) || hasText(card.expiry) || hasText(card.last4)
+  return hasText(card.holderName) || hasText(card.expiry) || hasText(card.last4) || hasText(card.brand)
 }
 
 export function hasPersistedCheckoutDraftContent(

@@ -34,6 +34,7 @@ describe('SaveCheckoutDraftUseCase', () => {
         cvv: '123',
       },
       cardLast4: null,
+      cardBrand: null,
       step: 'form',
       formStep: 'card',
       isModalOpen: true,
@@ -45,6 +46,7 @@ describe('SaveCheckoutDraftUseCase', () => {
         holderName: 'Ada Lovelace',
         expiry: '12/30',
         last4: '1111',
+        brand: 'visa',
       },
       step: 'form',
       formStep: 'card',
@@ -53,7 +55,7 @@ describe('SaveCheckoutDraftUseCase', () => {
     expect(repo.clear).not.toHaveBeenCalled()
   })
 
-  it('keeps restored last4 when the live PAN is empty', () => {
+  it('keeps restored last4/brand when the live PAN is empty', () => {
     const repo = createRepo()
     const useCase = new SaveCheckoutDraftUseCase(repo)
 
@@ -65,6 +67,7 @@ describe('SaveCheckoutDraftUseCase', () => {
         expiry: '12/30',
       },
       cardLast4: '1111',
+      cardBrand: 'visa',
       step: 'idle',
       formStep: 'card',
       isModalOpen: false,
@@ -76,6 +79,7 @@ describe('SaveCheckoutDraftUseCase', () => {
           holderName: 'Ada Lovelace',
           expiry: '12/30',
           last4: '1111',
+          brand: 'visa',
         },
       }),
     )
@@ -90,6 +94,7 @@ describe('SaveCheckoutDraftUseCase', () => {
       delivery: createEmptyDeliveryDraft(),
       card: createEmptyCardDraft(),
       cardLast4: null,
+      cardBrand: null,
       step: 'idle',
       formStep: 'delivery',
       isModalOpen: false,
@@ -107,6 +112,7 @@ describe('SaveCheckoutDraftUseCase', () => {
       delivery: createEmptyDeliveryDraft(),
       card: createEmptyCardDraft(),
       cardLast4: null,
+      cardBrand: null,
       step: 'form',
       formStep: 'delivery',
       isModalOpen: true,
