@@ -9,6 +9,7 @@ import {
   type CustomerError,
 } from '../../../domain/errors/index.js';
 import { mapPrismaCustomerToDomain } from './mappers/customer.mapper.js';
+import { upsertCustomerByEmail } from './transactions/upsert-customer-by-email.js';
 
 @Injectable()
 export class PrismaCustomerRepository extends CustomerRepositoryPort {
@@ -20,20 +21,7 @@ export class PrismaCustomerRepository extends CustomerRepositoryPort {
     command: UpsertCustomerCommand,
   ): ResultAsync<Customer, CustomerError> {
     return ResultAsync.fromPromise(
-      this.prisma.customer.upsert({
-        where: { email: command.email },
-        create: {
-          firstName: command.firstName,
-          lastName: command.lastName,
-          email: command.email,
-          phone: command.phone,
-        },
-        update: {
-          firstName: command.firstName,
-          lastName: command.lastName,
-          phone: command.phone,
-        },
-      }),
+      upsertCustomerByEmail(this.prisma, command),
       () => customerPersistenceFailed(),
     ).map(mapPrismaCustomerToDomain);
   }
