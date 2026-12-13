@@ -285,11 +285,14 @@ importers:
 
   apps/web:
     dependencies:
+      '@checkout-flow/validation':
+        specifier: workspace:*
+        version: link:../../packages/validation
       '@lucide/vue':
         specifier: 1.91.0
         version: 1.91.0(vue@3.5.47(typescript@6.0.3))
       '@vueuse/core':
-        specifier: ^15.1.0
+        specifier: 15.1.0
         version: 15.1.0(vue@3.5.47(typescript@6.0.3))
       axios:
         specifier: 1.22.0
@@ -300,6 +303,9 @@ importers:
       cn:
         specifier: 0.5.2
         version: 0.5.2
+      joi:
+        specifier: 18.3.2
+        version: 18.3.2
       neverthrow:
         specifier: 8.2.0
         version: 8.2.0
@@ -400,6 +406,12 @@ importers:
       vue-tsc:
         specifier: 3.4.1
         version: 3.4.1(typescript@6.0.3)
+
+  packages/validation:
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0)(tsx@4.23.15))
 
 packages:
 

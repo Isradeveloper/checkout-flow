@@ -1,0 +1,6 @@
+export {
+  isPhoneE164Spaced,
+  PHONE_E164_SPACED_EXAMPLE,
+  PHONE_E164_SPACED_MESSAGE,
+  PHONE_E164_SPACED_PATTERN,
+} from './phone.js'

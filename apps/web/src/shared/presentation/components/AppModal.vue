@@ -28,23 +28,37 @@ const props = withDefaults(
 <template>
   <Dialog v-model:open="open">
     <DialogContent
-      :class="cn('sm:max-w-lg', props.class)"
+      :class="
+        cn(
+          'flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-h-[min(90dvh,42rem)] sm:max-w-lg',
+          props.class,
+        )
+      "
       :show-close-button="showCloseButton"
     >
-      <DialogHeader v-if="title || $slots.title">
-        <DialogTitle>
+      <DialogHeader
+        v-if="title || $slots.title"
+        class="shrink-0 border-b border-border/80 bg-muted/40 px-4 py-3 pr-12 text-left sm:py-4"
+      >
+        <DialogTitle class="text-base font-semibold tracking-tight sm:text-lg">
           <slot name="title">{{ title }}</slot>
         </DialogTitle>
-        <DialogDescription v-if="description || $slots.description">
+        <DialogDescription
+          v-if="description || $slots.description"
+          class="mt-1 text-sm leading-relaxed"
+        >
           <slot name="description">{{ description }}</slot>
         </DialogDescription>
       </DialogHeader>
 
-      <div v-if="$slots.default" class="min-h-0">
+      <div v-if="$slots.default" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
         <slot />
       </div>
 
-      <DialogFooter v-if="$slots.footer">
+      <DialogFooter
+        v-if="$slots.footer"
+        class="mx-0 mb-0 shrink-0 rounded-none border-t bg-muted/50 p-3 sm:p-4"
+      >
         <slot name="footer" />
       </DialogFooter>
     </DialogContent>
