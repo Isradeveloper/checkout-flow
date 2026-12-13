@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ResultAsync } from 'neverthrow';
+import { releaseExpiredPendingReservations } from '../../../../orders/infrastructure/adapters/persistence/transactions/release-expired-pending-reservations.js';
 import { PrismaService } from '../../../../../prisma/prisma.service.js';
 import type {
   CreateProductCommand,
@@ -22,19 +23,23 @@ export class PrismaProductRepository extends ProductRepositoryPort {
 
   findAll(): ResultAsync<Product[], ProductError> {
     return ResultAsync.fromSafePromise(
-      this.prisma.product.findMany({
-        where: { deletedAt: null },
-        include: productWithRelations,
-      }),
+      this.withExpiredReservationsReleased(() =>
+        this.prisma.product.findMany({
+          where: { deletedAt: null },
+          include: productWithRelations,
+        }),
+      ),
     ).map((products) => products.map(mapPrismaProductToDomain));
   }
 
   findByUid(uid: string): ResultAsync<Product | null, ProductError> {
     return ResultAsync.fromSafePromise(
-      this.prisma.product.findFirst({
-        where: { uid, deletedAt: null },
-        include: productWithRelations,
-      }),
+      this.withExpiredReservationsReleased(() =>
+        this.prisma.product.findFirst({
+          where: { uid, deletedAt: null },
+          include: productWithRelations,
+        }),
+      ),
     ).map((product) => (product ? mapPrismaProductToDomain(product) : null));
   }
 
@@ -44,11 +49,22 @@ export class PrismaProductRepository extends ProductRepositoryPort {
     }
 
     return ResultAsync.fromSafePromise(
-      this.prisma.product.findMany({
-        where: { uid: { in: uids }, deletedAt: null },
-        include: productWithRelations,
-      }),
+      this.withExpiredReservationsReleased(() =>
+        this.prisma.product.findMany({
+          where: { uid: { in: uids }, deletedAt: null },
+          include: productWithRelations,
+        }),
+      ),
     ).map((products) => products.map(mapPrismaProductToDomain));
+  }
+
+  private async withExpiredReservationsReleased<T>(
+    read: () => Promise<T>,
+  ): Promise<T> {
+    await this.prisma.$transaction(async (tx) => {
+      await releaseExpiredPendingReservations(tx);
+    });
+    return read();
   }
 
   existsProductBySku(sku: string): ResultAsync<boolean, ProductError> {
