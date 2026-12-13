@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import {
   ORDER_STATUSES,
+  PAYMENT_PROVIDERS,
   TRANSACTION_STATUSES,
   TRANSACTION_TYPES,
 } from '@checkout-flow/catalog';
@@ -190,6 +191,14 @@ async function seedCatalogs(tx: SeedClient) {
     console.log(`Seeded transaction type: ${row.code}`);
   }
 
+  for (const provider of PAYMENT_PROVIDERS) {
+    const row = await tx.paymentProvider.upsert({
+      where: { code: provider.code },
+      update: { name: provider.name },
+      create: { ...provider },
+    });
+    console.log(`Seeded payment provider: ${row.code}`);
+  }
 }
 
 async function seedProducts(tx: SeedClient) {
