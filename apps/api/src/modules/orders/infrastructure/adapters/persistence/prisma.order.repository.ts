@@ -13,6 +13,7 @@ import { upsertCustomerByEmail } from '../../../../customers/infrastructure/adap
 import { reserveProductStock } from '../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
 import { PrismaService } from '../../../../../prisma/prisma.service.js';
 import { releaseExpiredPendingReservations } from './transactions/release-expired-pending-reservations.js';
+import { releaseOrderItemReservations } from './transactions/release-order-item-reservations.js';
 import type {
   FinalizePaymentCommand,
   PersistPendingOrderCommand,
@@ -346,18 +347,29 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       };
     }
 
-    const claimedOrder = await this.prisma.order.updateMany({
-      where: {
-        id: command.orderId,
-        orderStatusId: pendingOrderStatus.id,
-      },
-      data: { orderStatusId: orderStatus.id },
-    });
+    // Order status + reservation release must be atomic so FAILED never keeps stock.
+    await this.prisma.$transaction(async (tx) => {
+      const claimedOrder = await tx.order.updateMany({
+        where: {
+          id: command.orderId,
+          orderStatusId: pendingOrderStatus.id,
+        },
+        data: { orderStatusId: orderStatus.id },
+      });
 
-    if (claimedOrder.count !== 1) {
-      // Terminal tx kept; do not resurrect a non-PENDING order (oversell risk).
-      throw transactionNotPayable();
-    }
+      if (claimedOrder.count !== 1) {
+        // Terminal tx kept; do not resurrect a non-PENDING order (oversell risk).
+        throw transactionNotPayable();
+      }
+
+      if (command.orderStatusCode === OrderStatusCode.FAILED) {
+        const order = await tx.order.findUniqueOrThrow({
+          where: { id: command.orderId },
+          include: { items: true },
+        });
+        await releaseOrderItemReservations(tx, order.items);
+      }
+    });
 
     const finalized = await this.prisma.transaction.findUniqueOrThrow({
       where: { id: command.transactionId },
@@ -518,7 +530,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
           where: { code: TransactionTypeCode.PAYMENT },
         }),
         tx.paymentProvider.findUnique({
-          where: { code: PaymentProviderCode.WOMPI },
+          where: { code: PaymentProviderCode.FAKE },
         }),
       ]);
 
