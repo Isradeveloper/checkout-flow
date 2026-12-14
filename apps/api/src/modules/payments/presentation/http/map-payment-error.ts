@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -12,6 +13,8 @@ import type { PayTransactionError } from '../../application/use-cases/pay-transa
 
 const isPaymentError = (error: PayTransactionError): error is PaymentError =>
   error.code === PaymentErrorCode.CARD_INVALID ||
+  error.code === PaymentErrorCode.INPUT_VALIDATION_FAILED ||
+  error.code === PaymentErrorCode.TRANSACTION_NOT_FOUND ||
   error.code === PaymentErrorCode.PAYMENT_GATEWAY_FAILED;
 
 const mapPaymentErrorToHttp = (error: PaymentError): HttpException => {
@@ -21,10 +24,18 @@ const mapPaymentErrorToHttp = (error: PaymentError): HttpException => {
         message: error.message,
         code: error.code,
       });
+    case PaymentErrorCode.INPUT_VALIDATION_FAILED:
+      return new ConflictException({
+        message: error.message,
+        code: error.code,
+      });
     case PaymentErrorCode.PAYMENT_GATEWAY_FAILED:
-      return new InternalServerErrorException(error.message);
+      return new InternalServerErrorException({
+        message: error.message,
+        code: error.code,
+      });
     default: {
-      const exhaustiveCheck: never = error;
+      const exhaustiveCheck: never = error as never;
       return new InternalServerErrorException(
         `Unhandled payment error: ${JSON.stringify(exhaustiveCheck)}`,
       );

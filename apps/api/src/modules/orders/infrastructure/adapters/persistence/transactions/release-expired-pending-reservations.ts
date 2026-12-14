@@ -32,13 +32,13 @@ export const releaseExpiredPendingReservations = async (
       createdAt: { lt: cutoff },
       orderStatusId: pendingStatus.id,
     },
-    include: { items: true },
+    include: { items: true, payment: true },
   });
 
   for (const order of expiredOrders) {
     const processingInFlight = await client.transaction.findFirst({
       where: {
-        orderId: order.id,
+        payment: { orderId: order.id },
         transactionStatus: { code: TransactionStatusCode.PROCESSING },
       },
       select: { id: true },
@@ -51,7 +51,7 @@ export const releaseExpiredPendingReservations = async (
 
     const pendingTransactions = await client.transaction.findMany({
       where: {
-        orderId: order.id,
+        payment: { orderId: order.id },
         transactionStatus: { code: TransactionStatusCode.PENDING },
       },
     });
@@ -79,8 +79,14 @@ export const releaseExpiredPendingReservations = async (
         where: { id: pendingTransaction.id },
         data: {
           transactionStatusId: voidedTxStatus.id,
-          idempotencyKey: `expired:${pendingTransaction.id}`,
         },
+      });
+    }
+
+    if (order.payment) {
+      await client.payment.update({
+        where: { id: order.payment.id },
+        data: { idempotencyKey: `expired:${order.payment.id}` },
       });
     }
   }

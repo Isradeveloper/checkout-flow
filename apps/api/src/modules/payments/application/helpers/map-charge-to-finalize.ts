@@ -1,6 +1,7 @@
 import {
   OrderStatusCode,
   TransactionStatusCode,
+  type PaymentProviderCode,
 } from '@checkout-flow/catalog';
 import type {
   DeliverySnapshot,
@@ -12,6 +13,7 @@ import type { PaymentChargeResult } from '../../domain/types/index.js';
 export const mapChargeToFinalize = (params: {
   transactionId: number;
   orderId: number;
+  paymentProviderCode: PaymentProviderCode;
   charge: PaymentChargeResult;
   delivery: DeliverySnapshot;
   card: FinalizePaymentCardSnapshot;
@@ -20,6 +22,7 @@ export const mapChargeToFinalize = (params: {
   const base = {
     transactionId: params.transactionId,
     orderId: params.orderId,
+    paymentProviderCode: params.paymentProviderCode,
     providerRef: charge.providerRef,
     card: params.card,
   };

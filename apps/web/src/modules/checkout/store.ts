@@ -357,18 +357,20 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
     async requestPay({ commit, state, getters, dispatch, rootState }) {
       if (state.isSubmittingOrder || state.step === 'processing') return
 
+      commit('setSubmittingOrder', true)
+
       if (!getters.canPay) {
+        commit('setSubmittingOrder', false)
         toast.error('Complete delivery, confirm your card and accept the terms to pay')
         return
       }
 
-      // Provider acceptance tokens expire; refresh them right before charging.
-      if (!isAcceptanceTermsFresh(state.acceptanceTerms, Date.now())) {
-        await dispatch('loadAcceptanceTerms')
-        if (!state.acceptanceTerms) {
-          toast.error(state.acceptanceError ?? 'Payment terms are unavailable. Try again.')
-          return
-        }
+      // Wompi acceptance tokens are one-time per charge; bypass the TTL cache before paying.
+      await dispatch('loadAcceptanceTerms', { forceRefresh: true })
+      if (!state.acceptanceTerms) {
+        commit('setSubmittingOrder', false)
+        toast.error(state.acceptanceError ?? 'Payment terms are unavailable. Try again.')
+        return
       }
 
       const idempotencyKey = state.paymentIdempotencyKey ?? crypto.randomUUID()
@@ -393,7 +395,7 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       commit('setResult', null)
       commit('setOrderConflictIssues', null)
       commit('setModalOpen', false)
-      commit('setSubmittingOrder', true)
+      // commit('setSubmittingOrder', true) // Already done above
 
       const pending = await placeOrderAndPay.createPending(payInput)
       commit('setSubmittingOrder', false)
@@ -433,6 +435,7 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       if (result.isErr()) {
         toast.error(result.error.message)
         commit('setResult', null)
+        commit('setAcceptanceTerms', null)
         commit('setPaymentIdempotencyKey', crypto.randomUUID())
         commit('setStep', 'summary')
         persistState(state)
@@ -449,8 +452,8 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
         commit('setStep', 'result')
         dispatch('cart/close', undefined, { root: true })
       } else {
-        // Decline/error: keep summary + token so the user can retry without re-entering the card.
-        commit('setPaymentIdempotencyKey', crypto.randomUUID())
+        // Decline/error: keep card + payment idempotency; 
+        // spent acceptance tokens must be refetched by the next 'requestPay' call via 'forceRefresh'.
         commit('setStep', 'result')
       }
 
@@ -555,13 +558,17 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       commit('reset')
     },
     /** Loads pre-signed acceptance terms; reuses cached ones while they are fresh. */
-    async loadAcceptanceTerms({ commit, state }) {
+    async loadAcceptanceTerms(
+      { commit, state },
+      options?: { forceRefresh?: boolean },
+    ) {
       commit('setLoadingAcceptance', true)
       commit('setAcceptanceError', null)
 
       const result = await getAcceptanceTerms.execute({
         cached: state.acceptanceTerms,
         now: Date.now(),
+        forceRefresh: options?.forceRefresh ?? false,
       })
 
       commit('setLoadingAcceptance', false)

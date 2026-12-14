@@ -1,6 +1,8 @@
 export const PaymentErrorCode = {
   CARD_INVALID: 'CARD_INVALID',
+  INPUT_VALIDATION_FAILED: 'INPUT_VALIDATION_FAILED',
   PAYMENT_GATEWAY_FAILED: 'PAYMENT_GATEWAY_FAILED',
+  TRANSACTION_NOT_FOUND: 'TRANSACTION_NOT_FOUND',
 } as const;
 
 export type PaymentErrorCode =
@@ -12,7 +14,15 @@ export type PaymentError =
       message: string;
     }
   | {
+      code: typeof PaymentErrorCode.INPUT_VALIDATION_FAILED;
+      message: string;
+    }
+  | {
       code: typeof PaymentErrorCode.PAYMENT_GATEWAY_FAILED;
+      message: string;
+    }
+  | {
+      code: typeof PaymentErrorCode.TRANSACTION_NOT_FOUND;
       message: string;
     };
 
@@ -23,7 +33,23 @@ export const cardInvalid = (
   message,
 });
 
-export const paymentGatewayFailed = (): PaymentError => ({
+export const inputValidationFailed = (
+  message = 'An error occurred while validating the transaction',
+): PaymentError => ({
+  code: PaymentErrorCode.INPUT_VALIDATION_FAILED,
+  message,
+});
+
+export const paymentGatewayFailed = (
+  message = 'Payment gateway failed unexpectedly',
+): PaymentError => ({
   code: PaymentErrorCode.PAYMENT_GATEWAY_FAILED,
-  message: 'Payment gateway failed unexpectedly',
+  message,
+});
+
+export const transactionNotFound = (
+  message = 'Transaction not found',
+): PaymentError => ({
+  code: PaymentErrorCode.TRANSACTION_NOT_FOUND,
+  message,
 });

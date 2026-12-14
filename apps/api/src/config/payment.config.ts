@@ -1,3 +1,4 @@
+import { PaymentProviderCode } from '@checkout-flow/catalog';
 
 export const PaymentGatewayMode = {
   STUB: 'stub',
@@ -87,4 +88,19 @@ export function resolvePaymentConfig(
     wompi,
     fallbackReason: null,
   };
+}
+
+export function resolvePaymentProviderCode(
+  mode: PaymentGatewayMode,
+): (typeof PaymentProviderCode)[keyof typeof PaymentProviderCode] {
+  switch (mode) {
+    case PaymentGatewayMode.WOMPI:
+      return PaymentProviderCode.WOMPI;
+    case PaymentGatewayMode.STUB:
+      return PaymentProviderCode.FAKE;
+    default: {
+      const exhaustiveCheck: never = mode;
+      throw new Error(`Unsupported payment gateway mode: ${exhaustiveCheck}`);
+    }
+  }
 }

@@ -1,9 +1,11 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { PaymentProviderCode } from '@checkout-flow/catalog';
 import {
   PaymentGatewayMode,
   resolvePaymentConfig,
+  resolvePaymentProviderCode,
   type PaymentEnvInput,
 } from './payment.config.js';
 
@@ -139,5 +141,16 @@ describe('resolvePaymentConfig', () => {
         WOMPI_ENV.WOMPI_PRIVATE_KEY,
       );
     });
+  });
+});
+
+describe('resolvePaymentProviderCode', () => {
+  it('maps stub gateway to FAKE and wompi to WOMPI', () => {
+    expect(resolvePaymentProviderCode(PaymentGatewayMode.STUB)).toBe(
+      PaymentProviderCode.FAKE,
+    );
+    expect(resolvePaymentProviderCode(PaymentGatewayMode.WOMPI)).toBe(
+      PaymentProviderCode.WOMPI,
+    );
   });
 });

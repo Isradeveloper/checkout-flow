@@ -1,5 +1,6 @@
 import {
   OrderStatusCode,
+  PaymentProviderCode,
   TransactionStatusCode,
   STUB_APPROVED_CARD_TOKEN,
   STUB_DECLINED_CARD_TOKEN,
@@ -17,7 +18,18 @@ import type { Transaction } from '../../../orders/domain/entities/transaction.en
 import { OrderRepositoryPort } from '../../../orders/application/ports/persistence/order.repository.port.js';
 import { PaymentErrorCode } from '../../domain/errors/index.js';
 import { PaymentGatewayPort } from '../ports/payment/payment-gateway.port.js';
+import {
+  PaymentGatewayMode,
+  type PaymentConfig,
+} from '../../../../config/payment.config.js';
 import { PayTransactionUseCase } from './pay-transaction.use-case.js';
+
+const stubPaymentConfig: PaymentConfig = {
+  requestedMode: PaymentGatewayMode.STUB,
+  mode: PaymentGatewayMode.STUB,
+  wompi: null,
+  fallbackReason: null,
+};
 
 class FakeOrderRepository extends OrderRepositoryPort {
   releaseExpiredReservations = vi.fn();
@@ -25,6 +37,7 @@ class FakeOrderRepository extends OrderRepositoryPort {
   findTransactionForPayment = vi.fn();
   claimPaymentAttempt = vi.fn();
   releasePaymentAttempt = vi.fn();
+  saveProviderRefWhileProcessing = vi.fn();
   finalizePayment = vi.fn();
 }
 
@@ -58,18 +71,26 @@ const pendingOrder: Order = {
   items: [],
 };
 
+const payablePayment = {
+  id: 5,
+  uid: '55555555-5555-5555-5555-555555555555',
+  orderId: 1,
+  amount: 113_000,
+  currency: 'COP',
+  idempotencyKey: 'idem-1',
+  requestHash: 'hash-1',
+  createdAt: new Date('2026-01-01'),
+  updatedAt: new Date('2026-01-01'),
+};
+
 const processingTransaction: Transaction = {
   id: 20,
   uid: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  orderId: 1,
+  paymentId: 5,
   transactionStatusId: 1,
   transactionTypeId: 1,
   paymentProviderId: 1,
   providerRef: null,
-  idempotencyKey: 'idem-1',
-  requestHash: 'hash-1',
-  amount: 113_000,
-  currency: 'COP',
   installments: 1,
   cardLast4: null,
   cardExpMonth: null,
@@ -132,8 +153,12 @@ describe('PayTransactionUseCase', () => {
     useCase = new PayTransactionUseCase(
       orderRepository,
       paymentGateway,
+      stubPaymentConfig,
     );
     orderRepository.releasePaymentAttempt.mockReturnValue(
+      okAsync(undefined),
+    );
+    orderRepository.saveProviderRefWhileProcessing.mockReturnValue(
       okAsync(undefined),
     );
   });
@@ -144,6 +169,7 @@ describe('PayTransactionUseCase', () => {
         outcome: 'claimed',
         payable: {
           order: pendingOrder,
+          payment: payablePayment,
           transaction: processingTransaction,
         },
       }),
@@ -195,17 +221,23 @@ describe('PayTransactionUseCase', () => {
     expect(paymentGateway.charge).toHaveBeenCalledOnce();
     expect(paymentGateway.charge).toHaveBeenCalledWith({
       reference: processingTransaction.uid,
-      amount: processingTransaction.amount,
-      currency: processingTransaction.currency,
+      existingProviderRef: null,
+      amount: payablePayment.amount,
+      currency: payablePayment.currency,
       cardToken: STUB_APPROVED_CARD_TOKEN,
       installments: 1,
       acceptanceToken: 'acceptance-token',
       acceptPersonalAuth: 'personal-auth-token',
       customerEmail: validDelivery.email,
     });
+    expect(orderRepository.saveProviderRefWhileProcessing).toHaveBeenCalledWith(
+      processingTransaction.id,
+      'stub_ref',
+    );
     expect(orderRepository.finalizePayment).toHaveBeenCalledWith({
       transactionId: processingTransaction.id,
       orderId: pendingOrder.id,
+      paymentProviderCode: PaymentProviderCode.FAKE,
       providerRef: 'stub_ref',
       transactionStatusCode: TransactionStatusCode.APPROVED,
       orderStatusCode: OrderStatusCode.PAID,
@@ -220,6 +252,7 @@ describe('PayTransactionUseCase', () => {
         outcome: 'claimed',
         payable: {
           order: pendingOrder,
+          payment: payablePayment,
           transaction: processingTransaction,
         },
       }),
@@ -268,6 +301,7 @@ describe('PayTransactionUseCase', () => {
     expect(orderRepository.finalizePayment).toHaveBeenCalledWith({
       transactionId: processingTransaction.id,
       orderId: pendingOrder.id,
+      paymentProviderCode: PaymentProviderCode.FAKE,
       providerRef: 'stub_declined',
       transactionStatusCode: TransactionStatusCode.DECLINED,
       orderStatusCode: OrderStatusCode.FAILED,
@@ -333,6 +367,7 @@ describe('PayTransactionUseCase', () => {
         outcome: 'claimed',
         payable: {
           order: pendingOrder,
+          payment: payablePayment,
           transaction: processingTransaction,
         },
       }),
@@ -381,6 +416,7 @@ describe('PayTransactionUseCase', () => {
         outcome: 'claimed',
         payable: {
           order: pendingOrder,
+          payment: payablePayment,
           transaction: processingTransaction,
         },
       }),
@@ -416,6 +452,7 @@ describe('PayTransactionUseCase', () => {
         outcome: 'claimed',
         payable: {
           order: pendingOrder,
+          payment: payablePayment,
           transaction: processingTransaction,
         },
       }),
