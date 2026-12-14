@@ -1,9 +1,8 @@
-import type { TransactionClient } from '../../../../../common/domain/types/index.js';
-import type { PrismaService } from '../../../../../../prisma/prisma.service.js';
+import type { DbClient } from '../../../../../common/domain/types/index.js';
 import type { UpsertCustomerCommand } from '../../../../application/commands/index.js';
 
 export const upsertCustomerByEmail = (
-  client: TransactionClient | PrismaService,
+  client: DbClient,
   command: UpsertCustomerCommand,
 ) =>
   client.customer.upsert({

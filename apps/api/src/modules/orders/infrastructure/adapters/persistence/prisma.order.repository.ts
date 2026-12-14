@@ -8,10 +8,15 @@ import {
 import { Prisma } from '#prisma';
 import { Injectable } from '@nestjs/common';
 import { ResultAsync } from 'neverthrow';
-import type { TransactionClient } from '../../../../common/domain/types/index.js';
+import type {
+  DbClient,
+  TransactionClient,
+} from '../../../../common/domain/types/index.js';
 import { upsertCustomerByEmail } from '../../../../customers/infrastructure/adapters/persistence/transactions/upsert-customer-by-email.js';
 import { reserveProductStock } from '../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
 import { PrismaService } from '../../../../../prisma/prisma.service.js';
+import { commitOrderItemReservations } from './transactions/commit-order-item-reservations.js';
+import { createOrderDelivery } from './transactions/create-order-delivery.js';
 import { releaseExpiredPendingReservations } from './transactions/release-expired-pending-reservations.js';
 import { releaseOrderItemReservations } from './transactions/release-order-item-reservations.js';
 import type {
@@ -347,7 +352,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       };
     }
 
-    // Order status + reservation release must be atomic so FAILED never keeps stock.
+    // Order status + stock/delivery side effects must be atomic.
     await this.prisma.$transaction(async (tx) => {
       const claimedOrder = await tx.order.updateMany({
         where: {
@@ -362,13 +367,23 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         throw transactionNotPayable();
       }
 
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: command.orderId },
+        include: { items: true },
+      });
+
       if (command.orderStatusCode === OrderStatusCode.FAILED) {
-        const order = await tx.order.findUniqueOrThrow({
-          where: { id: command.orderId },
-          include: { items: true },
-        });
         await releaseOrderItemReservations(tx, order.items);
+        return;
       }
+
+      // APPROVED / PAID: commit physical stock and create delivery together.
+      if (!command.delivery) {
+        throw orderPersistenceFailed();
+      }
+
+      await commitOrderItemReservations(tx, order.items);
+      await createOrderDelivery(tx, command.orderId, command.delivery);
     });
 
     const finalized = await this.prisma.transaction.findUniqueOrThrow({
@@ -444,7 +459,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
   }
 
   private async findByIdempotencyKey(
-    client: TransactionClient | PrismaService,
+    client: DbClient,
     idempotencyKey: string,
     requestHash: string,
   ): Promise<CreatePendingOrderResponse | null> {

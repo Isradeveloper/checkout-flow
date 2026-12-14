@@ -2,14 +2,13 @@ import {
   OrderStatusCode,
   TransactionStatusCode,
 } from '@checkout-flow/catalog';
-import type { TransactionClient } from '../../../../../common/domain/types/index.js';
-import type { PrismaService } from '../../../../../../prisma/prisma.service.js';
+import type { DbClient } from '../../../../../common/domain/types/index.js';
 import { releaseOrderItemReservations } from './release-order-item-reservations.js';
 
 export const PENDING_RESERVATION_TTL_MS = 30 * 60 * 1000;
 
 export const releaseExpiredPendingReservations = async (
-  client: TransactionClient | PrismaService,
+  client: DbClient,
 ): Promise<void> => {
   const [cancelledStatus, pendingStatus, voidedTxStatus] = await Promise.all([
     client.orderStatus.findUnique({

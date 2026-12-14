@@ -335,6 +335,7 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       const result = await placeOrderAndPay.pay({
         transactionUid: pending.value.transactionUid,
         card: cardSnapshot,
+        delivery: state.draft.delivery,
       })
 
       if (result.isErr()) {

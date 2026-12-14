@@ -1,7 +1,4 @@
-import type { TransactionClient } from '../../../../../common/domain/types/index.js';
-import type { PrismaService } from '../../../../../../prisma/prisma.service.js';
-
-type DbClient = TransactionClient | PrismaService;
+import type { DbClient } from '../../../../../common/domain/types/index.js';
 
 export const reserveProductStock = (
   tx: DbClient,

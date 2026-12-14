@@ -62,6 +62,7 @@ export class PayTransactionUseCase {
                 transactionId: transaction.id,
                 orderId: order.id,
                 charge,
+                delivery: command.delivery,
               }),
             ),
           );

@@ -1,13 +1,10 @@
-import type { TransactionClient } from '../../../../../common/domain/types/index.js';
-import type { PrismaService } from '../../../../../../prisma/prisma.service.js';
+import type { DbClient } from '../../../../../common/domain/types/index.js';
 import { releaseProductStockReservation } from '../../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
 
 type OrderItemQuantity = {
   productId: number;
   quantity: number;
 };
-
-type DbClient = TransactionClient | PrismaService;
 
 /** Aggregates line quantities and releases soft reservations for a failed/cancelled order. */
 export const releaseOrderItemReservations = async (

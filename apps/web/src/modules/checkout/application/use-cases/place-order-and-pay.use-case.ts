@@ -26,6 +26,7 @@ export type PlaceOrderAndPayInput = {
 export type PayPendingOrderInput = {
   transactionUid: string
   card: CardDraft
+  delivery: DeliveryDraft
 }
 
 export class PlaceOrderAndPayUseCase {
@@ -74,11 +75,17 @@ export class PlaceOrderAndPayUseCase {
 
   /** Charges after a successful createPending — safe to show payment processing UI. */
   pay(input: PayPendingOrderInput): ResultAsync<CheckoutResult, CheckoutError> {
+    const deliveryResult = this.validateDelivery.execute(input.delivery)
+    if (deliveryResult.isErr()) {
+      return errAsync(checkoutInvalidDelivery(deliveryResult.error.fieldErrors))
+    }
+
     const cardResult = this.validateCard.execute(input.card)
     if (cardResult.isErr()) {
       return errAsync(checkoutInvalidCard(cardResult.error.fieldErrors))
     }
 
+    const delivery = deliveryResult.value
     const card = cardResult.value
 
     return this.checkoutPayment.payTransaction({
@@ -89,6 +96,7 @@ export class PlaceOrderAndPayUseCase {
         expiry: card.expiry,
         cvv: card.cvv,
       },
+      delivery,
     })
   }
 
@@ -97,6 +105,7 @@ export class PlaceOrderAndPayUseCase {
       this.pay({
         transactionUid: pending.transactionUid,
         card: input.card,
+        delivery: input.delivery,
       }),
     )
   }

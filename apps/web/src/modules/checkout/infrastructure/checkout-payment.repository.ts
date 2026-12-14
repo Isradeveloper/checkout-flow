@@ -139,6 +139,17 @@ export const checkoutPaymentRepository: CheckoutPaymentPort = {
             expiry: input.card.expiry,
             cvv: input.card.cvv,
           },
+          delivery: {
+            firstName: input.delivery.firstName,
+            lastName: input.delivery.lastName,
+            email: input.delivery.email,
+            phone: input.delivery.phone,
+            address: input.delivery.address,
+            city: input.delivery.city,
+            state: input.delivery.state,
+            zip: input.delivery.zip,
+            country: input.delivery.country,
+          },
         })
         .then(({ data }) => toCheckoutResult(data)),
       mapPayError,
