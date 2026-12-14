@@ -1,28 +1,25 @@
-import { TransactionStatusCode } from '@checkout-flow/catalog'
 import { describe, expect, it } from 'vitest'
 import {
   isCheckoutResultStatus,
   messageForPaymentStatus,
 } from './checkout-result'
 
-describe('checkout result helpers', () => {
-  it('recognizes terminal payment statuses from catalog', () => {
-    expect(isCheckoutResultStatus(TransactionStatusCode.APPROVED)).toBe(true)
-    expect(isCheckoutResultStatus(TransactionStatusCode.DECLINED)).toBe(true)
-    expect(isCheckoutResultStatus(TransactionStatusCode.ERROR)).toBe(true)
-    expect(isCheckoutResultStatus(TransactionStatusCode.PENDING)).toBe(false)
-    expect(isCheckoutResultStatus(TransactionStatusCode.PROCESSING)).toBe(false)
+describe('checkout-result', () => {
+  it('recognizes the three terminal statuses', () => {
+    expect(isCheckoutResultStatus('APPROVED')).toBe(true)
+    expect(isCheckoutResultStatus('DECLINED')).toBe(true)
+    expect(isCheckoutResultStatus('ERROR')).toBe(true)
   })
 
-  it('maps status to a user-facing message', () => {
-    expect(messageForPaymentStatus(TransactionStatusCode.APPROVED)).toBe(
-      'Payment approved',
-    )
-    expect(messageForPaymentStatus(TransactionStatusCode.DECLINED)).toBe(
-      'Payment declined',
-    )
-    expect(messageForPaymentStatus(TransactionStatusCode.ERROR)).toBe(
-      'Payment could not be completed',
-    )
+  it('rejects unknown statuses', () => {
+    expect(isCheckoutResultStatus('PENDING')).toBe(false)
+    expect(isCheckoutResultStatus('')).toBe(false)
+    expect(isCheckoutResultStatus('approved')).toBe(false)
+  })
+
+  it('maps a message per status', () => {
+    expect(messageForPaymentStatus('APPROVED')).toBe('Payment approved')
+    expect(messageForPaymentStatus('DECLINED')).toBe('Payment declined')
+    expect(messageForPaymentStatus('ERROR')).toBe('Payment could not be completed')
   })
 })
