@@ -11,8 +11,11 @@ function validDraft() {
     lastName: 'Lovelace',
     email: 'ada@example.com',
     phone: '+57 3001234567',
+    identificationTypeCode: 'CC',
+    identificationNumber: '1234567890',
     address: 'Calle 1 #2-3',
     city: 'Bogotá',
+    country: 'CO',
   }
 }
 
@@ -22,6 +25,8 @@ describe('ValidateDeliveryDraftUseCase', () => {
     expect(result.isOk()).toBe(true)
     expect(result._unsafeUnwrap().firstName).toBe('Ada')
     expect(result._unsafeUnwrap().email).toBe('ada@example.com')
+    expect(result._unsafeUnwrap().identificationTypeCode).toBe('CC')
+    expect(result._unsafeUnwrap().country).toBe('CO')
   })
 
   it('trims whitespace on success', () => {
@@ -43,6 +48,8 @@ describe('ValidateDeliveryDraftUseCase', () => {
     expect(fieldErrors.lastName).toBeTruthy()
     expect(fieldErrors.email).toBeTruthy()
     expect(fieldErrors.phone).toBeTruthy()
+    expect(fieldErrors.identificationTypeCode).toBeTruthy()
+    expect(fieldErrors.identificationNumber).toBeTruthy()
     expect(fieldErrors.address).toBeTruthy()
     expect(fieldErrors.city).toBeTruthy()
   })
@@ -78,12 +85,11 @@ describe('ValidateDeliveryDraftUseCase', () => {
     expect(result._unsafeUnwrapErr().fieldErrors.city).toBe('City is required')
   })
 
-  it('allows optional customer fields to stay empty', () => {
+  it('allows optional state and zip to stay empty', () => {
     const result = useCase.execute(validDraft())
     expect(result.isOk()).toBe(true)
     expect(result._unsafeUnwrap().state).toBeNull()
     expect(result._unsafeUnwrap().zip).toBeNull()
-    expect(result._unsafeUnwrap().country).toBeNull()
   })
 
   it('converts whitespace-only optional fields to null', () => {
@@ -91,12 +97,10 @@ describe('ValidateDeliveryDraftUseCase', () => {
       ...validDraft(),
       state: '   ',
       zip: '\t',
-      country: '  ',
     })
     expect(result.isOk()).toBe(true)
     expect(result._unsafeUnwrap().state).toBeNull()
     expect(result._unsafeUnwrap().zip).toBeNull()
-    expect(result._unsafeUnwrap().country).toBeNull()
   })
 
   it('rejects non-numeric zip', () => {
@@ -115,5 +119,14 @@ describe('ValidateDeliveryDraftUseCase', () => {
     })
     expect(result.isOk()).toBe(true)
     expect(result._unsafeUnwrap().zip).toBe('110111')
+  })
+
+  it('rejects unknown country codes', () => {
+    const result = useCase.execute({
+      ...validDraft(),
+      country: 'XX',
+    })
+    expect(result.isErr()).toBe(true)
+    expect(result._unsafeUnwrapErr().fieldErrors.country).toBe('Select a valid country')
   })
 })

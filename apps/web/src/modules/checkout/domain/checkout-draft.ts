@@ -1,3 +1,4 @@
+import { DEFAULT_COUNTRY_ISO_A2 } from '@checkout-flow/catalog'
 import type { CardDraft, PersistedCardDraft } from './card'
 import type { DeliveryDraft } from './delivery'
 
@@ -22,11 +23,13 @@ export function hasDeliveryDraftContent(delivery: DeliveryDraft): boolean {
     hasText(delivery.lastName) ||
     hasText(delivery.email) ||
     hasText(delivery.phone) ||
+    hasText(delivery.identificationTypeCode) ||
+    hasText(delivery.identificationNumber) ||
     hasText(delivery.address) ||
     hasText(delivery.city) ||
     hasText(delivery.state) ||
     hasText(delivery.zip) ||
-    hasText(delivery.country)
+    (hasText(delivery.country) && delivery.country !== DEFAULT_COUNTRY_ISO_A2)
   )
 }
 

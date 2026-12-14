@@ -11,6 +11,8 @@ export const toCreatePendingOrderCommand = (
     lastName: dto.customer.lastName,
     email: dto.customer.email,
     phone: dto.customer.phone,
+    identificationTypeCode: dto.customer.identificationTypeCode,
+    identificationNumber: dto.customer.identificationNumber.trim(),
   },
   items: dto.items.map((item) => ({
     productUid: item.productUid,

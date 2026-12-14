@@ -5,7 +5,7 @@ import { CustomerRepositoryPort } from '../ports/persistence/customer.repository
 import { UpsertCustomerUseCase } from './upsert-customer.use-case.js';
 
 class FakeCustomerRepository extends CustomerRepositoryPort {
-  upsertByEmail = vi.fn();
+  upsertByIdentification = vi.fn();
 }
 
 describe('UpsertCustomerUseCase', () => {
@@ -25,25 +25,31 @@ describe('UpsertCustomerUseCase', () => {
       lastName: 'Pérez',
       email: 'ana@mail.com',
       phone: '+57 3001234567',
+      identificationTypeId: 1,
+      identificationNumber: '1234567890',
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
     };
 
-    repository.upsertByEmail.mockReturnValue(okAsync(customer));
+    repository.upsertByIdentification.mockReturnValue(okAsync(customer));
 
     const result = await useCase.execute({
       firstName: 'Ana',
       lastName: 'Pérez',
       email: '  Ana@Mail.COM  ',
       phone: '+57 3001234567',
+      identificationTypeCode: 'CC',
+      identificationNumber: '1234567890',
     });
 
     expect(result.isOk()).toBe(true);
-    expect(repository.upsertByEmail).toHaveBeenCalledWith({
+    expect(repository.upsertByIdentification).toHaveBeenCalledWith({
       firstName: 'Ana',
       lastName: 'Pérez',
       email: 'ana@mail.com',
       phone: '+57 3001234567',
+      identificationTypeCode: 'CC',
+      identificationNumber: '1234567890',
     });
   });
 });

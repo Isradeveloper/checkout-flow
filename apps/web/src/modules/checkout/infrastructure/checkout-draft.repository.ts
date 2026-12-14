@@ -1,3 +1,6 @@
+import {
+  DEFAULT_COUNTRY_ISO_A2,
+} from '@checkout-flow/catalog'
 import { cardNumberLast4, detectCardBrand, type CardBrand } from '@checkout-flow/validation'
 import type {
   CheckoutDraftRepositoryPort,
@@ -36,6 +39,7 @@ function asNullableString(value: unknown): string | null {
   return null
 }
 
+
 function parseDelivery(raw: Partial<DeliveryDraft> | undefined): DeliveryDraft {
   const empty = createEmptyDeliveryDraft()
   if (!raw || typeof raw !== 'object') return empty
@@ -45,11 +49,13 @@ function parseDelivery(raw: Partial<DeliveryDraft> | undefined): DeliveryDraft {
     lastName: asString(raw.lastName),
     email: asString(raw.email),
     phone: asString(raw.phone),
+    identificationTypeCode: asString(raw.identificationTypeCode),
+    identificationNumber: asString(raw.identificationNumber),
     address: asString(raw.address),
     city: asString(raw.city),
     state: asNullableString(raw.state),
     zip: asNullableString(raw.zip),
-    country: asNullableString(raw.country),
+    country: asString(raw.country, DEFAULT_COUNTRY_ISO_A2) || DEFAULT_COUNTRY_ISO_A2,
   }
 }
 
@@ -69,7 +75,12 @@ function parseBrand(raw: RawCard): CardBrand | null {
 
 function parseCard(raw: RawCard | undefined): PersistedCardDraft {
   if (!raw || typeof raw !== 'object') {
-    return { holderName: '', expiry: '', last4: null, brand: null }
+    return {
+      holderName: '',
+      expiry: '',
+      last4: null,
+      brand: null,
+    }
   }
 
   return {

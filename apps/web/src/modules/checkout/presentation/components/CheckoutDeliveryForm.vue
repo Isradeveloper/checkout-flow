@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
+import {
+  COUNTRIES,
+  IDENTIFICATION_TYPES,
+} from '@checkout-flow/catalog'
 import { onlyDigits, PHONE_E164_SPACED_EXAMPLE } from '@checkout-flow/validation'
 import type { DeliveryDraft, DeliveryField } from '../../domain/delivery'
 import FormField from '@/shared/presentation/components/FormField.vue'
 import FormSection from '@/shared/presentation/components/FormSection.vue'
+import FormSelect from '@/shared/presentation/components/FormSelect.vue'
 import { useTouchedFields } from '@/shared/presentation/composables/use-touched-fields'
 
 const store = useStore()
@@ -14,10 +19,28 @@ const errors = computed(
   () => store.state.checkout.deliveryErrors as Partial<Record<DeliveryField, string>>,
 )
 
+const identificationTypeOptions = IDENTIFICATION_TYPES.map((type) => ({
+  value: type.code,
+  label: type.name,
+}))
+
+const countryOptions = [...COUNTRIES]
+  .sort((left, right) => {
+    if (Boolean(left.favorite) !== Boolean(right.favorite)) {
+      return left.favorite ? -1 : 1
+    }
+    return left.name.localeCompare(right.name)
+  })
+  .map((country) => ({
+    value: country.isoCodeA2,
+    label: country.name,
+  }))
+
 const { markTouched, fieldError } = useTouchedFields<DeliveryField>(errors)
 
 function updateField(field: DeliveryField, value: string) {
-  const nextValue = field === 'zip' ? onlyDigits(value) : value
+  const nextValue =
+    field === 'zip' || field === 'identificationNumber' ? onlyDigits(value) : value
   store.dispatch('checkout/updateDelivery', { [field]: nextValue })
 }
 </script>
@@ -46,6 +69,32 @@ function updateField(field: DeliveryField, value: string) {
         :error="fieldError('lastName')"
         @update:model-value="updateField('lastName', $event)"
         @blur="markTouched('lastName')"
+      />
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <FormSelect
+        id="delivery-identificationType"
+        label="Identification type"
+        required
+        placeholder="Select type"
+        search-placeholder="Search type…"
+        :model-value="delivery.identificationTypeCode"
+        :options="identificationTypeOptions"
+        :error="fieldError('identificationTypeCode')"
+        @update:model-value="updateField('identificationTypeCode', $event)"
+        @blur="markTouched('identificationTypeCode')"
+      />
+      <FormField
+        id="delivery-identificationNumber"
+        label="Identification number"
+        required
+        inputmode="numeric"
+        :model-value="delivery.identificationNumber"
+        placeholder="1234567890"
+        :error="fieldError('identificationNumber')"
+        @update:model-value="updateField('identificationNumber', $event)"
+        @blur="markTouched('identificationNumber')"
       />
     </div>
 
@@ -112,14 +161,17 @@ function updateField(field: DeliveryField, value: string) {
     </div>
 
     <div class="grid gap-3 sm:grid-cols-2">
-      <FormField
+      <FormSelect
         id="delivery-country"
         label="Country"
-        optional
-        :model-value="delivery.country ?? ''"
-        autocomplete="country-name"
-        placeholder="Colombia"
+        required
+        placeholder="Select country"
+        search-placeholder="Search country…"
+        :model-value="delivery.country"
+        :options="countryOptions"
+        :error="fieldError('country')"
         @update:model-value="updateField('country', $event)"
+        @blur="markTouched('country')"
       />
       <FormField
         id="delivery-zip"

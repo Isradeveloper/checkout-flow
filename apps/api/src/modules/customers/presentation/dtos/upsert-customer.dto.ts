@@ -1,9 +1,11 @@
+import { IdentificationTypeCode } from '@checkout-flow/catalog';
 import {
   PHONE_E164_SPACED_MESSAGE,
   PHONE_E164_SPACED_PATTERN,
 } from '@checkout-flow/validation';
 import {
   IsEmail,
+  IsIn,
   IsNotEmpty,
   IsString,
   Matches,
@@ -13,6 +15,8 @@ import {
   ToLowerCase,
   Trim,
 } from '../../../common/infrastructure/decorators/index.js';
+
+const IDENTIFICATION_TYPE_CODES = Object.values(IdentificationTypeCode);
 
 export class UpsertCustomerDto {
   @IsString()
@@ -42,4 +46,18 @@ export class UpsertCustomerDto {
   })
   @MaxLength(30)
   phone: string;
+
+  @IsString()
+  @Trim()
+  @IsNotEmpty()
+  @IsIn(IDENTIFICATION_TYPE_CODES, {
+    message: `identificationTypeCode must be one of: ${IDENTIFICATION_TYPE_CODES.join(', ')}`,
+  })
+  identificationTypeCode: string;
+
+  @IsString()
+  @Trim()
+  @IsNotEmpty()
+  @MaxLength(50)
+  identificationNumber: string;
 }

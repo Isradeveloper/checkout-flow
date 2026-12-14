@@ -10,6 +10,8 @@ export const mapPrismaCustomerToDomain = (
   lastName: customer.lastName,
   email: customer.email,
   phone: customer.phone,
+  identificationTypeId: customer.identificationTypeId,
+  identificationNumber: customer.identificationNumber,
   createdAt: customer.createdAt,
   updatedAt: customer.updatedAt,
 });

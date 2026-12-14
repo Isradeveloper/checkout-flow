@@ -13,7 +13,15 @@ export type CheckoutPayItemInput = {
 
 export type CreatePendingOrderInput = {
   idempotencyKey: string
-  customer: Pick<DeliveryDraft, 'firstName' | 'lastName' | 'email' | 'phone'>
+  customer: Pick<
+    DeliveryDraft,
+    | 'firstName'
+    | 'lastName'
+    | 'email'
+    | 'phone'
+    | 'identificationTypeCode'
+    | 'identificationNumber'
+  >
   items: CheckoutPayItemInput[]
 }
 

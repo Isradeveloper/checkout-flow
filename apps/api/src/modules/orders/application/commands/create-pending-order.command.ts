@@ -3,6 +3,8 @@ export type CreatePendingOrderCustomer = {
   lastName: string;
   email: string;
   phone: string;
+  identificationTypeCode: string;
+  identificationNumber: string;
 };
 
 export type CreatePendingOrderItem = {

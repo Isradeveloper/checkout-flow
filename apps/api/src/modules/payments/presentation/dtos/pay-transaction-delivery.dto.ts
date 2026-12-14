@@ -68,9 +68,9 @@ export class PayTransactionDeliveryDto {
   @MaxLength(20)
   zip?: string | null;
 
-  @IsOptional()
   @IsString()
   @Trim()
-  @MaxLength(100)
-  country?: string | null;
+  @IsNotEmpty()
+  @MaxLength(2)
+  country: string;
 }

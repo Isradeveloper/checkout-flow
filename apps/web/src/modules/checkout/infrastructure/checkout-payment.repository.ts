@@ -104,6 +104,8 @@ export const checkoutPaymentRepository: CheckoutPaymentPort = {
               lastName: input.customer.lastName,
               email: input.customer.email,
               phone: input.customer.phone,
+              identificationTypeCode: input.customer.identificationTypeCode,
+              identificationNumber: input.customer.identificationNumber,
             },
             items: input.items.map((item) => ({
               productUid: item.productUid,

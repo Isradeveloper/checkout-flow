@@ -8,4 +8,6 @@ export const toUpsertCustomerCommand = (
   lastName: dto.lastName,
   email: dto.email,
   phone: dto.phone,
+  identificationTypeCode: dto.identificationTypeCode,
+  identificationNumber: dto.identificationNumber.trim(),
 });
