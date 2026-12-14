@@ -1,0 +1,207 @@
+import { TransactionStatusCode } from '@checkout-flow/catalog';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PaymentErrorCode } from '../../../../domain/errors/index.js';
+import { WompiRequestError, type WompiHttpClient } from './wompi.client.js';
+import { createWompiPaymentGateway } from './wompi.payment-gateway.js';
+
+const WOMPI_POLL_MAX_WAIT_MS = 45_000;
+
+const credentials = {
+  privateKey: 'prv_test_key',
+  integritySecret: 'test_integrity',
+  eventsSecret: null,
+  baseUrl: 'https://sandbox.test/v1',
+};
+
+const baseCommand = {
+  reference: 'tx-ref-uid',
+  amount: 113_000,
+  currency: 'COP',
+  cardToken: 'tok_test_abc',
+  installments: 1,
+  acceptanceToken: 'acceptance-token',
+  acceptPersonalAuth: 'personal-auth-token',
+  customerEmail: 'ana@example.com',
+} as const;
+
+describe('WompiPaymentGateway', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('creates a transaction and returns APPROVED after polling', async () => {
+    const http: WompiHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: { id: '01-1531231271-19365', status: 'PENDING' },
+      }),
+      get: vi.fn().mockResolvedValue({
+        data: {
+          id: '01-1531231271-19365',
+          status: 'APPROVED',
+          status_message: 'Aprobada',
+        },
+      }),
+    };
+
+    const gateway = createWompiPaymentGateway(credentials, http);
+    const resultPromise = gateway.charge(baseCommand);
+
+    await vi.advanceTimersByTimeAsync(1_500);
+
+    const result = await resultPromise;
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value).toEqual({
+        status: TransactionStatusCode.APPROVED,
+        providerRef: '01-1531231271-19365',
+        message: 'Aprobada',
+      });
+    }
+
+    expect(http.post).toHaveBeenCalledWith(
+      '/transactions',
+      expect.objectContaining({
+        reference: baseCommand.reference,
+        amount_in_cents: 11_300_000,
+        currency: 'COP',
+        payment_method: {
+          type: 'CARD',
+          token: baseCommand.cardToken,
+          installments: 1,
+        },
+      }),
+    );
+  });
+
+  it('returns DECLINED when create response is already terminal', async () => {
+    const http: WompiHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: {
+          id: 'declined-id',
+          status: 'DECLINED',
+          status_message: 'Fondos insuficientes',
+        },
+      }),
+      get: vi.fn(),
+    };
+
+    const gateway = createWompiPaymentGateway(credentials, http);
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.status).toBe(TransactionStatusCode.DECLINED);
+      expect(result.value.message).toBe('Fondos insuficientes');
+    }
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it('maps VOIDED to DECLINED', async () => {
+    const http: WompiHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: { id: 'void-id', status: 'VOIDED' },
+      }),
+      get: vi.fn(),
+    };
+
+    const gateway = createWompiPaymentGateway(credentials, http);
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.status).toBe(TransactionStatusCode.DECLINED);
+    }
+  });
+
+  it('returns ERROR after poll timeout while still PENDING', async () => {
+    const http: WompiHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: { id: 'pending-id', status: 'PENDING' },
+      }),
+      get: vi.fn().mockResolvedValue({
+        data: { id: 'pending-id', status: 'PENDING' },
+      }),
+    };
+
+    const gateway = createWompiPaymentGateway(credentials, http);
+    const resultPromise = gateway.charge(baseCommand);
+
+    await vi.advanceTimersByTimeAsync(WOMPI_POLL_MAX_WAIT_MS + 5_000);
+
+    const result = await resultPromise;
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.status).toBe(TransactionStatusCode.ERROR);
+      expect(result.value.providerRef).toBe('pending-id');
+    }
+  });
+
+  it('maps HTTP 422 to INPUT_VALIDATION_FAILED with a generic message', async () => {
+    const http: WompiHttpClient = {
+      post: () => Promise.reject(new WompiRequestError(422)),
+      get: vi.fn(),
+    };
+
+    const gateway = createWompiPaymentGateway(credentials, http);
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error.code).toBe(PaymentErrorCode.INPUT_VALIDATION_FAILED);
+    }
+  });
+
+  it('maps duplicate reference HTTP 422 to INPUT_VALIDATION_FAILED when reconciliation is not possible', async () => {
+    const http: WompiHttpClient = {
+      post: () => Promise.reject(new WompiRequestError(422)),
+      get: vi.fn(),
+    };
+
+    const gateway = createWompiPaymentGateway(credentials, http);
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error.code).toBe(PaymentErrorCode.INPUT_VALIDATION_FAILED);
+    }
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it('polls an existing provider ref when Wompi rejects a duplicate reference', async () => {
+    const http: WompiHttpClient = {
+      post: () => Promise.reject(new WompiRequestError(422)),
+      get: vi.fn().mockResolvedValue({
+        data: {
+          id: 'existing-id',
+          status: 'APPROVED',
+          status_message: 'Recovered',
+        },
+      }),
+    };
+
+    const gateway = createWompiPaymentGateway(credentials, http);
+    const resultPromise = gateway.charge({
+      ...baseCommand,
+      existingProviderRef: 'existing-id',
+    });
+
+    await vi.advanceTimersByTimeAsync(1_500);
+
+    const result = await resultPromise;
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.status).toBe(TransactionStatusCode.APPROVED);
+      expect(result.value.providerRef).toBe('existing-id');
+      expect(result.value.message).toBe('Recovered');
+    }
+    expect(http.get).toHaveBeenCalledWith('/transactions/existing-id');
+  });
+});

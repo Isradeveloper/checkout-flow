@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PaymentConfigModule } from '../../config/payment-config.module.js';
 import { ProductModule } from '../products/product.module.js';
 import { ORDER_REPOSITORY_PORT } from './application/ports/persistence/order.repository.port.js';
 import { CreatePendingOrderUseCase } from './application/use-cases/index.js';
@@ -6,7 +7,7 @@ import { PrismaOrderRepository } from './infrastructure/adapters/persistence/pri
 import { OrderController } from './presentation/order.controller.js';
 
 @Module({
-  imports: [ProductModule],
+  imports: [PaymentConfigModule, ProductModule],
   controllers: [OrderController],
   providers: [
     CreatePendingOrderUseCase,

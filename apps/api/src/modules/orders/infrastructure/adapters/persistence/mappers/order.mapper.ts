@@ -2,6 +2,7 @@ import type {
   Order as PrismaOrder,
   OrderItem as PrismaOrderItem,
   OrderStatus as PrismaOrderStatus,
+  Payment as PrismaPayment,
   PaymentProvider as PrismaPaymentProvider,
   Transaction as PrismaTransaction,
   TransactionStatus as PrismaTransactionStatus,
@@ -11,6 +12,7 @@ import {
   Order,
   OrderItem,
   OrderStatus,
+  Payment,
   PaymentProvider,
   Transaction,
   TransactionStatus,
@@ -23,6 +25,12 @@ type PrismaOrderItemWithProduct = PrismaOrderItem & {
 type PrismaTransactionWithRelations = PrismaTransaction & {
   transactionStatus: PrismaTransactionStatus;
   paymentProvider: PrismaPaymentProvider;
+};
+
+export type PrismaTransactionWithPayment = PrismaTransactionWithRelations & {
+  payment: PrismaPayment & {
+    order: PrismaOrderWithRelations;
+  };
 };
 
 type PrismaOrderWithRelations = PrismaOrder & {
@@ -62,6 +70,18 @@ export const mapPrismaPaymentProviderToDomain = (
   updatedAt: provider.updatedAt,
 });
 
+export const mapPrismaPaymentToDomain = (payment: PrismaPayment): Payment => ({
+  id: payment.id,
+  uid: payment.uid,
+  orderId: payment.orderId,
+  amount: parseDecimalToNumber(payment.amount) ?? 0,
+  currency: payment.currency,
+  idempotencyKey: payment.idempotencyKey,
+  requestHash: payment.requestHash,
+  createdAt: payment.createdAt,
+  updatedAt: payment.updatedAt,
+});
+
 export const mapPrismaOrderItemToDomain = (
   item: PrismaOrderItemWithProduct,
 ): OrderItem => ({
@@ -84,15 +104,11 @@ export const mapPrismaTransactionToDomain = (
 ): Transaction => ({
   id: transaction.id,
   uid: transaction.uid,
-  orderId: transaction.orderId,
+  paymentId: transaction.paymentId,
   transactionStatusId: transaction.transactionStatusId,
   transactionTypeId: transaction.transactionTypeId,
   paymentProviderId: transaction.paymentProviderId,
   providerRef: transaction.providerRef,
-  idempotencyKey: transaction.idempotencyKey,
-  requestHash: transaction.requestHash,
-  amount: parseDecimalToNumber(transaction.amount) ?? 0,
-  currency: transaction.currency,
   installments: transaction.installments,
   cardLast4: transaction.cardLast4,
   cardExpMonth: transaction.cardExpMonth,
@@ -124,4 +140,12 @@ export const mapPrismaOrderToDomain = (
   updatedAt: order.updatedAt,
   status: mapPrismaOrderStatusToDomain(order.orderStatus),
   items: order.items.map(mapPrismaOrderItemToDomain),
+});
+
+export const mapPrismaTransactionWithPaymentToPayable = (
+  transaction: PrismaTransactionWithPayment,
+) => ({
+  order: mapPrismaOrderToDomain(transaction.payment.order),
+  payment: mapPrismaPaymentToDomain(transaction.payment),
+  transaction: mapPrismaTransactionToDomain(transaction),
 });

@@ -38,6 +38,19 @@ describe('GetAcceptanceTermsUseCase', () => {
     expect(result._unsafeUnwrap()).toBe(cached)
   })
 
+  it('refetches fresh cached terms when forceRefresh is set', async () => {
+    const cached: AcceptanceTerms = { ...providerTerms, fetchedAt: NOW - 1000 }
+
+    const result = await useCase.execute({
+      cached,
+      now: NOW,
+      forceRefresh: true,
+    })
+
+    expect(getAcceptanceTerms).toHaveBeenCalledTimes(1)
+    expect(result._unsafeUnwrap().fetchedAt).toBe(NOW)
+  })
+
   it('refetches once cached terms are stale', async () => {
     const cached: AcceptanceTerms = { ...providerTerms, fetchedAt: NOW - 60 * 60 * 1000 }
 

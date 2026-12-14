@@ -27,6 +27,7 @@ class FakeOrderRepository extends OrderRepositoryPort {
   findTransactionForPayment = vi.fn();
   claimPaymentAttempt = vi.fn();
   releasePaymentAttempt = vi.fn();
+  saveProviderRefWhileProcessing = vi.fn();
   finalizePayment = vi.fn();
 }
 
@@ -138,18 +139,25 @@ describe('CreatePendingOrderUseCase', () => {
             },
           ],
         },
+        payment: {
+          id: 1,
+          uid: 'pay-uid',
+          orderId: 1,
+          amount: 100_000 + ORDER_BASE_FEE + ORDER_DELIVERY_FEE,
+          currency: 'COP',
+          idempotencyKey: 'idem-1',
+          requestHash: 'hash-1',
+          createdAt: new Date('2026-01-01'),
+          updatedAt: new Date('2026-01-01'),
+        },
         transaction: {
           id: 1,
           uid: 'tx-uid',
-          orderId: 1,
+          paymentId: 1,
           transactionStatusId: 1,
           transactionTypeId: 1,
           paymentProviderId: 1,
           providerRef: null,
-          idempotencyKey: 'idem-1',
-          requestHash: 'hash-1',
-          amount: 100_000 + ORDER_BASE_FEE + ORDER_DELIVERY_FEE,
-          currency: 'COP',
           installments: 1,
           cardLast4: null,
           cardExpMonth: null,
@@ -252,18 +260,25 @@ describe('CreatePendingOrderUseCase', () => {
           },
           items: [],
         },
+        payment: {
+          id: 1,
+          uid: 'pay-uid',
+          orderId: 1,
+          amount: 100_000,
+          currency: 'COP',
+          idempotencyKey: 'idem-1',
+          requestHash: 'hash-1',
+          createdAt: new Date('2026-01-01'),
+          updatedAt: new Date('2026-01-01'),
+        },
         transaction: {
           id: 1,
           uid: 'tx-uid',
-          orderId: 1,
+          paymentId: 1,
           transactionStatusId: 1,
           transactionTypeId: 1,
           paymentProviderId: 1,
           providerRef: null,
-          idempotencyKey: 'idem-1',
-          requestHash: 'hash-1',
-          amount: 100_000,
-          currency: 'COP',
           installments: 1,
           cardLast4: null,
           cardExpMonth: null,

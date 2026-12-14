@@ -1,5 +1,6 @@
 import type {
   OrderStatusCode,
+  PaymentProviderCode,
   TransactionStatusCode,
 } from '@checkout-flow/catalog';
 
@@ -27,6 +28,7 @@ export type FinalizePaymentCardSnapshot = {
 export type FinalizePaymentCommand = {
   transactionId: number;
   orderId: number;
+  paymentProviderCode: PaymentProviderCode;
   providerRef: string;
   transactionStatusCode: Extract<
     TransactionStatusCode,

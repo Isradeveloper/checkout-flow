@@ -7,12 +7,11 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 
-import { envVars } from '../../config/config.validation.js';
+import { PaymentConfigModule } from '../../config/payment-config.module.js';
 
 import {
   PAYMENT_CONFIG,
   PaymentGatewayMode,
-  resolvePaymentConfig,
   type PaymentConfig,
 } from '../../config/payment.config.js';
 
@@ -22,19 +21,9 @@ import { PAYMENT_GATEWAY_PORT } from './application/ports/payment/payment-gatewa
 import { PayTransactionUseCase } from './application/use-cases/index.js';
 
 import { StubPaymentGateway } from './infrastructure/adapters/payment/stub.payment-gateway.js';
+import { WompiPaymentGateway } from './infrastructure/adapters/payment/wompi/wompi.payment-gateway.js';
 
 import { TransactionController } from './presentation/transaction.controller.js';
-
-const paymentConfig = resolvePaymentConfig(envVars);
-
-if (
-  paymentConfig.requestedMode === PaymentGatewayMode.WOMPI &&
-  paymentConfig.mode !== PaymentGatewayMode.WOMPI
-) {
-  throw new Error(
-    `Payment configuration error: ${paymentConfig.fallbackReason ?? 'Invalid Wompi configuration.'}`,
-  );
-}
 
 const paymentGatewayProvider = {
   provide: PAYMENT_GATEWAY_PORT,
@@ -45,8 +34,7 @@ const paymentGatewayProvider = {
         if (!config.wompi) {
           throw new Error('Wompi credentials are required.');
         }
-        //return new WompiPaymentGateway(config.wompi);
-        throw new Error('Wompi payment gateway is not implemented.');
+        return new WompiPaymentGateway(config.wompi);
 
       case PaymentGatewayMode.STUB:
         return new StubPaymentGateway();
@@ -76,20 +64,13 @@ class PaymentGatewayModeLogger implements OnModuleInit {
 }
 
 @Module({
-  imports: [OrderModule],
+  imports: [PaymentConfigModule, OrderModule],
   controllers: [TransactionController],
   providers: [
-    {
-      provide: PAYMENT_CONFIG,
-      useValue: paymentConfig,
-    },
     paymentGatewayProvider,
     PayTransactionUseCase,
     PaymentGatewayModeLogger,
   ],
-  exports: [
-    PAYMENT_CONFIG,
-    PAYMENT_GATEWAY_PORT,
-  ],
+  exports: [PAYMENT_GATEWAY_PORT],
 })
 export class PaymentModule {}

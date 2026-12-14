@@ -34,6 +34,11 @@ export abstract class OrderRepositoryPort {
     transactionId: number,
   ): ResultAsync<void, OrderError>;
 
+  abstract saveProviderRefWhileProcessing(
+    transactionId: number,
+    providerRef: string,
+  ): ResultAsync<void, OrderError>;
+
   abstract finalizePayment(
     command: FinalizePaymentCommand,
   ): ResultAsync<PayTransactionResponse, OrderError>;

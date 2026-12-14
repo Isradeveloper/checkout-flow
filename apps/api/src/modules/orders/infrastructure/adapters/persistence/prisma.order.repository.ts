@@ -1,12 +1,11 @@
 import {
   OrderStatusCode,
-  PaymentProviderCode,
   TransactionStatusCode,
   TransactionTypeCode,
   calculateOrderTotals,
 } from '@checkout-flow/catalog';
 import { Prisma } from '#prisma';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ResultAsync } from 'neverthrow';
 import type {
   DbClient,
@@ -15,6 +14,11 @@ import type {
 import { isPrismaException } from '../../../../common/infrastructure/prisma/is-prisma-exception.js';
 import { upsertCustomerByIdentification } from '../../../../customers/infrastructure/adapters/persistence/transactions/upsert-customer-by-identification.js';
 import { reserveProductStock } from '../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
+import {
+  PAYMENT_CONFIG,
+  resolvePaymentProviderCode,
+  type PaymentConfig,
+} from '../../../../../config/payment.config.js';
 import { PrismaService } from '../../../../../prisma/prisma.service.js';
 import { commitOrderItemReservations } from './transactions/commit-order-item-reservations.js';
 import { createOrderDelivery } from './transactions/create-order-delivery.js';
@@ -56,7 +60,10 @@ import { buildOrderNumber } from '../../../domain/utils/build-order-number.js';
 import { pricesEqual } from '../../../domain/utils/prices-equal.js';
 import {
   mapPrismaOrderToDomain,
+  mapPrismaPaymentToDomain,
   mapPrismaTransactionToDomain,
+  mapPrismaTransactionWithPaymentToPayable,
+  type PrismaTransactionWithPayment,
 } from './mappers/order.mapper.js';
 
 const orderInclude = {
@@ -73,11 +80,31 @@ const orderInclude = {
 const transactionInclude = {
   transactionStatus: true,
   paymentProvider: true,
+  payment: {
+    include: {
+      order: { include: orderInclude },
+    },
+  },
+} as const;
+
+const paymentWithOrderInclude = {
+  order: { include: orderInclude },
+  transactions: {
+    orderBy: { id: 'desc' as const },
+    include: {
+      transactionStatus: true,
+      paymentProvider: true,
+    },
+  },
 } as const;
 
 @Injectable()
 export class PrismaOrderRepository extends OrderRepositoryPort {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(PAYMENT_CONFIG)
+    private readonly paymentConfig: PaymentConfig,
+  ) {
     super();
   }
 
@@ -126,6 +153,16 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
     );
   }
 
+  saveProviderRefWhileProcessing(
+    transactionId: number,
+    providerRef: string,
+  ): ResultAsync<void, OrderError> {
+    return ResultAsync.fromPromise(
+      this.persistProviderRefWhileProcessing(transactionId, providerRef),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
   finalizePayment(
     command: FinalizePaymentCommand,
   ): ResultAsync<PayTransactionResponse, OrderError> {
@@ -140,32 +177,25 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
   ): Promise<PayableTransaction | null> {
     const existing = await this.prisma.transaction.findUnique({
       where: { uid: transactionUid },
-      include: {
-        ...transactionInclude,
-        order: { include: orderInclude },
-      },
+      include: transactionInclude,
     });
 
     if (!existing) {
       return null;
     }
 
-    return {
-      order: mapPrismaOrderToDomain(existing.order),
-      transaction: mapPrismaTransactionToDomain(existing),
-    };
+    return mapPrismaTransactionWithPaymentToPayable(
+      existing as PrismaTransactionWithPayment,
+    );
   }
 
   private async persistPaymentClaim(
     transactionUid: string,
   ): Promise<ClaimPaymentAttemptResult> {
     return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.transaction.findUnique({
+      let existing = await tx.transaction.findUnique({
         where: { uid: transactionUid },
-        include: {
-          ...transactionInclude,
-          order: { include: orderInclude },
-        },
+        include: transactionInclude,
       });
 
       if (!existing) {
@@ -173,31 +203,56 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       }
 
       const transactionStatusCode = existing.transactionStatus.code;
-      const orderStatusCode = existing.order.orderStatus.code;
 
-      if (
-        transactionStatusCode === TransactionStatusCode.APPROVED ||
-        transactionStatusCode === TransactionStatusCode.DECLINED ||
-        transactionStatusCode === TransactionStatusCode.ERROR
-      ) {
+      if (transactionStatusCode === TransactionStatusCode.APPROVED) {
         return {
           outcome: 'replayed',
           response: {
-            order: mapPrismaOrderToDomain(existing.order),
+            order: mapPrismaOrderToDomain(existing.payment.order),
             transaction: mapPrismaTransactionToDomain(existing),
             replayed: true,
           },
         };
       }
 
-      if (transactionStatusCode === TransactionStatusCode.PROCESSING) {
+      if (
+        transactionStatusCode === TransactionStatusCode.DECLINED ||
+        transactionStatusCode === TransactionStatusCode.ERROR
+      ) {
+        const approvedSibling = await tx.transaction.findFirst({
+          where: {
+            paymentId: existing.paymentId,
+            transactionStatus: { code: TransactionStatusCode.APPROVED },
+          },
+          include: transactionInclude,
+        });
+        if (approvedSibling) {
+          return {
+            outcome: 'replayed',
+            response: {
+              order: mapPrismaOrderToDomain(approvedSibling.payment.order),
+              transaction: mapPrismaTransactionToDomain(approvedSibling),
+              replayed: true,
+            },
+          };
+        }
+
+        existing = await this.ensurePayableRetryTransaction(
+          tx,
+          existing.paymentId,
+          existing.payment.orderId,
+        );
+      }
+
+      if (existing.transactionStatus.code === TransactionStatusCode.PROCESSING) {
         throw transactionNotPayable();
       }
 
-      if (
-        transactionStatusCode !== TransactionStatusCode.PENDING ||
-        orderStatusCode !== OrderStatusCode.PENDING
-      ) {
+      if (existing.transactionStatus.code !== TransactionStatusCode.PENDING) {
+        throw transactionNotPayable();
+      }
+
+      if (existing.payment.order.orderStatus.code !== OrderStatusCode.PENDING) {
         throw transactionNotPayable();
       }
 
@@ -230,13 +285,10 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
 
       const claimed = await tx.transaction.findUniqueOrThrow({
         where: { id: existing.id },
-        include: {
-          ...transactionInclude,
-          order: { include: orderInclude },
-        },
+        include: transactionInclude,
       });
 
-      if (claimed.order.orderStatus.code !== OrderStatusCode.PENDING) {
+      if (claimed.payment.order.orderStatus.code !== OrderStatusCode.PENDING) {
         await tx.transaction.updateMany({
           where: {
             id: existing.id,
@@ -251,25 +303,27 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
 
       return {
         outcome: 'claimed',
-        payable: {
-          order: mapPrismaOrderToDomain(claimed.order),
-          transaction: mapPrismaTransactionToDomain(claimed),
-        },
+        payable: mapPrismaTransactionWithPaymentToPayable(
+          claimed as PrismaTransactionWithPayment,
+        ),
       };
     });
   }
 
-  private async persistPaymentRelease(transactionId: number): Promise<void> {
-    const [pendingStatus, processingStatus] = await Promise.all([
-      this.prisma.transactionStatus.findUnique({
-        where: { code: TransactionStatusCode.PENDING },
-      }),
-      this.prisma.transactionStatus.findUnique({
-        where: { code: TransactionStatusCode.PROCESSING },
-      }),
-    ]);
+  private async persistProviderRefWhileProcessing(
+    transactionId: number,
+    providerRef: string,
+  ): Promise<void> {
+    const trimmedRef = providerRef.trim();
+    if (!trimmedRef) {
+      return;
+    }
 
-    if (!pendingStatus || !processingStatus) {
+    const processingStatus = await this.prisma.transactionStatus.findUnique({
+      where: { code: TransactionStatusCode.PROCESSING },
+    });
+
+    if (!processingStatus) {
       throw transactionStatusNotFound();
     }
 
@@ -279,8 +333,72 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         transactionStatusId: processingStatus.id,
       },
       data: {
-        transactionStatusId: pendingStatus.id,
+        providerRef: trimmedRef,
       },
+    });
+  }
+
+  private async persistPaymentRelease(transactionId: number): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.transaction.findUnique({
+        where: { id: transactionId },
+        select: { id: true, paymentId: true },
+      });
+
+      if (!current) {
+        return;
+      }
+
+      const [processingStatus, errorStatus, pendingStatus, voidedStatus] =
+        await Promise.all([
+          tx.transactionStatus.findUnique({
+            where: { code: TransactionStatusCode.PROCESSING },
+          }),
+          tx.transactionStatus.findUnique({
+            where: { code: TransactionStatusCode.ERROR },
+          }),
+          tx.transactionStatus.findUnique({
+            where: { code: TransactionStatusCode.PENDING },
+          }),
+          tx.transactionStatus.findUnique({
+            where: { code: TransactionStatusCode.VOIDED },
+          }),
+        ]);
+
+      if (
+        !processingStatus ||
+        !errorStatus ||
+        !pendingStatus ||
+        !voidedStatus
+      ) {
+        throw transactionStatusNotFound();
+      }
+
+      await tx.transaction.updateMany({
+        where: {
+          paymentId: current.paymentId,
+          transactionStatusId: pendingStatus.id,
+        },
+        data: {
+          transactionStatusId: voidedStatus.id,
+        },
+      });
+
+      await tx.transaction.updateMany({
+        where: {
+          id: transactionId,
+          transactionStatusId: processingStatus.id,
+        },
+        data: {
+          transactionStatusId: errorStatus.id,
+        },
+      });
+
+      const catalogs = await this.resolvePendingCatalogs(tx);
+      await this.createTransaction(tx, {
+        paymentId: current.paymentId,
+        catalogs,
+      });
     });
   }
 
@@ -292,6 +410,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       orderStatus,
       processingTxStatus,
       pendingOrderStatus,
+      paymentProvider,
     ] = await Promise.all([
       this.prisma.transactionStatus.findUnique({
         where: { code: command.transactionStatusCode },
@@ -304,6 +423,9 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       }),
       this.prisma.orderStatus.findUnique({
         where: { code: OrderStatusCode.PENDING },
+      }),
+      this.prisma.paymentProvider.findUnique({
+        where: { code: command.paymentProviderCode },
       }),
     ]);
 
@@ -319,6 +441,9 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
     if (!pendingOrderStatus) {
       throw orderStatusNotFound();
     }
+    if (!paymentProvider) {
+      throw paymentProviderNotFound();
+    }
 
     // Commit the terminal transaction status first so a later order mismatch
     // cannot roll it back to PROCESSING after the provider already charged.
@@ -329,6 +454,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       },
       data: {
         transactionStatusId: transactionStatus.id,
+        paymentProviderId: paymentProvider.id,
         providerRef: command.providerRef,
         installments: command.card.installments,
         cardLast4: command.card.cardLast4,
@@ -340,10 +466,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
     if (claimedTx.count === 0) {
       const existing = await this.prisma.transaction.findUnique({
         where: { id: command.transactionId },
-        include: {
-          ...transactionInclude,
-          order: { include: orderInclude },
-        },
+        include: transactionInclude,
       });
 
       if (!existing) {
@@ -351,7 +474,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       }
 
       return {
-        order: mapPrismaOrderToDomain(existing.order),
+        order: mapPrismaOrderToDomain(existing.payment.order),
         transaction: mapPrismaTransactionToDomain(existing),
         replayed: true,
       };
@@ -393,14 +516,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
 
     const finalized = await this.prisma.transaction.findUniqueOrThrow({
       where: { id: command.transactionId },
-      include: {
-        ...transactionInclude,
-        order: { include: orderInclude },
-      },
+      include: transactionInclude,
     });
 
     return {
-      order: mapPrismaOrderToDomain(finalized.order),
+      order: mapPrismaOrderToDomain(finalized.payment.order),
       transaction: mapPrismaTransactionToDomain(finalized),
       replayed: false,
     };
@@ -436,17 +556,21 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
           customer.id,
           catalogs.orderStatusId,
         );
-        const transaction = await this.createTransaction(tx, {
+        const payment = await this.createPayment(tx, {
           orderId: order.id,
           amount: persistCommand.total,
           currency: persistCommand.currency,
           idempotencyKey: persistCommand.idempotencyKey,
           requestHash: persistCommand.requestHash,
+        });
+        const transaction = await this.createTransaction(tx, {
+          paymentId: payment.id,
           catalogs,
         });
 
         return {
           order: mapPrismaOrderToDomain(order),
+          payment: mapPrismaPaymentToDomain(payment),
           transaction: mapPrismaTransactionToDomain(transaction),
           replayed: false,
         };
@@ -471,51 +595,225 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
     idempotencyKey: string,
     requestHash: string,
   ): Promise<CreatePendingOrderResponse | null> {
-    const existing = await client.transaction.findUnique({
+    const existingPayment = await client.payment.findUnique({
       where: { idempotencyKey },
-      include: {
-        ...transactionInclude,
-        order: { include: orderInclude },
-      },
+      include: paymentWithOrderInclude,
     });
 
-    if (!existing) {
+    if (!existingPayment) {
       return null;
     }
 
-    if (existing.requestHash !== requestHash) {
+    if (existingPayment.requestHash !== requestHash) {
       throw idempotencyKeyReused();
     }
 
-    const isActivePending =
-      existing.transactionStatus.code === TransactionStatusCode.PENDING &&
-      existing.order.orderStatus.code === OrderStatusCode.PENDING;
-
-    if (isActivePending) {
-      return {
-        order: mapPrismaOrderToDomain(existing.order),
-        transaction: mapPrismaTransactionToDomain(existing),
-        replayed: true,
-      };
+    const transaction = this.pickIdempotentTransaction(
+      existingPayment.transactions,
+    );
+    if (!transaction) {
+      return null;
     }
 
     const isExpiredTerminal =
-      existing.transactionStatus.code === TransactionStatusCode.VOIDED ||
-      existing.order.orderStatus.code === OrderStatusCode.CANCELLED;
+      transaction.transactionStatus.code === TransactionStatusCode.VOIDED ||
+      existingPayment.order.orderStatus.code === OrderStatusCode.CANCELLED;
 
     if (isExpiredTerminal) {
-      await client.transaction.update({
-        where: { id: existing.id },
-        data: { idempotencyKey: `expired:${existing.id}` },
+      await client.payment.update({
+        where: { id: existingPayment.id },
+        data: { idempotencyKey: `expired:${existingPayment.id}` },
       });
       return null;
     }
 
+    return this.buildReplayedPendingOrder(client, existingPayment);
+  }
+
+  private async buildReplayedPendingOrder(
+    client: DbClient,
+    payment: { id: number; orderId: number },
+  ): Promise<CreatePendingOrderResponse> {
+    const payable = await this.ensurePayableRetryTransaction(
+      client,
+      payment.id,
+      payment.orderId,
+    );
+
     return {
-      order: mapPrismaOrderToDomain(existing.order),
-      transaction: mapPrismaTransactionToDomain(existing),
+      order: mapPrismaOrderToDomain(payable.payment.order),
+      payment: mapPrismaPaymentToDomain(payable.payment),
+      transaction: mapPrismaTransactionToDomain(payable),
       replayed: true,
     };
+  }
+
+  private async ensurePayableRetryTransaction(
+    client: DbClient,
+    paymentId: number,
+    orderId: number,
+  ): Promise<PrismaTransactionWithPayment> {
+    const run = async (tx: DbClient) => {
+      const approvedSibling = await tx.transaction.findFirst({
+        where: {
+          paymentId,
+          transactionStatus: { code: TransactionStatusCode.APPROVED },
+        },
+      });
+      if (approvedSibling) {
+        throw transactionNotPayable();
+      }
+
+      const processingSibling = await tx.transaction.findFirst({
+        where: {
+          paymentId,
+          transactionStatus: { code: TransactionStatusCode.PROCESSING },
+        },
+      });
+      if (processingSibling) {
+        throw transactionNotPayable();
+      }
+
+      await this.reopenFailedOrderForPaymentRetry(tx, orderId);
+
+      const pendingSibling = await tx.transaction.findFirst({
+        where: {
+          paymentId,
+          transactionStatus: { code: TransactionStatusCode.PENDING },
+        },
+        include: transactionInclude,
+      });
+
+      const failedSibling = await tx.transaction.findFirst({
+        where: {
+          paymentId,
+          transactionStatus: {
+            code: {
+              in: [TransactionStatusCode.ERROR, TransactionStatusCode.DECLINED],
+            },
+          },
+        },
+        orderBy: { id: 'desc' },
+        select: { id: true },
+      });
+
+      if (
+        pendingSibling &&
+        (!failedSibling || pendingSibling.id > failedSibling.id)
+      ) {
+        return tx.transaction.findUniqueOrThrow({
+          where: { id: pendingSibling.id },
+          include: transactionInclude,
+        }) as Promise<PrismaTransactionWithPayment>;
+      }
+
+      const catalogs = await this.resolvePendingCatalogs(tx);
+      const created = await this.createTransaction(tx, {
+        paymentId,
+        catalogs,
+      });
+
+      return tx.transaction.findUniqueOrThrow({
+        where: { id: created.id },
+        include: transactionInclude,
+      }) as Promise<PrismaTransactionWithPayment>;
+    };
+
+    if ('$transaction' in client && typeof client.$transaction === 'function') {
+      return client.$transaction((tx) => run(tx));
+    }
+
+    return run(client);
+  }
+
+  private async reopenFailedOrderForPaymentRetry(
+    client: DbClient,
+    orderId: number,
+  ): Promise<void> {
+    const [pendingOrderStatus, failedOrderStatus] = await Promise.all([
+      client.orderStatus.findUnique({ where: { code: OrderStatusCode.PENDING } }),
+      client.orderStatus.findUnique({ where: { code: OrderStatusCode.FAILED } }),
+    ]);
+
+    if (!pendingOrderStatus || !failedOrderStatus) {
+      throw orderStatusNotFound();
+    }
+
+    const order = await client.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+
+    if (!order || order.orderStatusId !== failedOrderStatus.id) {
+      return;
+    }
+
+    const reopened = await client.order.updateMany({
+      where: {
+        id: orderId,
+        orderStatusId: failedOrderStatus.id,
+      },
+      data: { orderStatusId: pendingOrderStatus.id },
+    });
+
+    if (reopened.count !== 1) {
+      return;
+    }
+
+    for (const item of order.items) {
+      const product = await client.product.findUnique({
+        where: { id: item.productId },
+      });
+
+      if (!product || product.deletedAt) {
+        throw orderItemsInvalid([
+          productNotFoundIssue({
+            productUid: item.productSku,
+            productName: item.productName,
+          }),
+        ]);
+      }
+
+      const availableStock = product.stock - product.reservedStock;
+      if (item.quantity > availableStock) {
+        throw orderItemsInvalid([
+          insufficientStockIssue({
+            productUid: product.uid,
+            productName: product.name,
+            requestedQuantity: item.quantity,
+            availableStock,
+          }),
+        ]);
+      }
+
+      const reserved = await reserveProductStock(
+        client,
+        product.id,
+        item.quantity,
+        product.stock - item.quantity,
+      );
+
+      if (reserved.count !== 1) {
+        throw orderItemsInvalid([
+          insufficientStockIssue({
+            productUid: product.uid,
+            productName: product.name,
+            requestedQuantity: item.quantity,
+            availableStock,
+          }),
+        ]);
+      }
+    }
+  }
+
+  private pickIdempotentTransaction<
+    T extends { transactionStatus: { code: string } },
+  >(transactions: T[]): T | null {
+    const pending = transactions.find(
+      (row) => row.transactionStatus.code === TransactionStatusCode.PENDING,
+    );
+
+    return pending ?? transactions[0] ?? null;
   }
 
   private isIdempotencyConflict(cause: unknown): boolean {
@@ -553,7 +851,9 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
           where: { code: TransactionTypeCode.PAYMENT },
         }),
         tx.paymentProvider.findUnique({
-          where: { code: PaymentProviderCode.FAKE },
+          where: {
+            code: resolvePaymentProviderCode(this.paymentConfig.mode),
+          },
         }),
       ]);
 
@@ -755,7 +1055,7 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
     });
   }
 
-  private createTransaction(
+  private createPayment(
     tx: TransactionClient,
     params: {
       orderId: number;
@@ -763,21 +1063,37 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       currency: string;
       idempotencyKey: string;
       requestHash: string;
+    },
+  ) {
+    return tx.payment.create({
+      data: {
+        orderId: params.orderId,
+        amount: params.amount,
+        currency: params.currency,
+        idempotencyKey: params.idempotencyKey,
+        requestHash: params.requestHash,
+      },
+    });
+  }
+
+  private createTransaction(
+    tx: TransactionClient,
+    params: {
+      paymentId: number;
       catalogs: PendingOrderCatalogIds;
     },
   ) {
     return tx.transaction.create({
       data: {
-        orderId: params.orderId,
+        paymentId: params.paymentId,
         transactionStatusId: params.catalogs.transactionStatusId,
         transactionTypeId: params.catalogs.transactionTypeId,
         paymentProviderId: params.catalogs.paymentProviderId,
-        idempotencyKey: params.idempotencyKey,
-        requestHash: params.requestHash,
-        amount: params.amount,
-        currency: params.currency,
       },
-      include: transactionInclude,
+      include: {
+        transactionStatus: true,
+        paymentProvider: true,
+      },
     });
   }
 

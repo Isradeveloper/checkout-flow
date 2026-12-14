@@ -6,6 +6,8 @@ import type { MerchantAcceptancePort } from '../ports/payment/merchant-acceptanc
 export type GetAcceptanceTermsInput = {
   cached: AcceptanceTerms | null
   now: number
+  /** Wompi acceptance tokens are one-time per charge; bypass TTL cache when paying again. */
+  forceRefresh?: boolean
 }
 
 export class GetAcceptanceTermsUseCase {
@@ -14,7 +16,10 @@ export class GetAcceptanceTermsUseCase {
   execute(
     input: GetAcceptanceTermsInput,
   ): ResultAsync<AcceptanceTerms, CheckoutAcceptanceUnavailableError> {
-    if (isAcceptanceTermsFresh(input.cached, input.now)) {
+    if (
+      !input.forceRefresh &&
+      isAcceptanceTermsFresh(input.cached, input.now)
+    ) {
       return okAsync(input.cached)
     }
 

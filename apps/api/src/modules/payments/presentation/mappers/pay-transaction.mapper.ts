@@ -38,8 +38,8 @@ export const toPayTransactionResponse = (
     transactionUid: transaction.uid,
     transactionStatus: transaction.status.code,
     providerRef: transaction.providerRef,
-    currency: transaction.currency,
-    amount: transaction.amount,
+    currency: order.currency,
+    amount: order.total,
     replayed: result.replayed,
   };
 };
