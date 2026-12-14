@@ -6,6 +6,14 @@ import { clearCart } from '@/modules/cart/usecases'
 import type { Cart } from '@/modules/cart/domain/cart'
 import type { CardBrand } from '@checkout-flow/validation'
 import {
+  EMPTY_ACCEPTANCE_STATE,
+  isAcceptanceTermsFresh,
+  type AcceptanceState,
+  type AcceptanceTermKey,
+  type AcceptanceTerms,
+} from './domain/acceptance'
+import type { CardToken } from './domain/card-token'
+import {
   brandFromValidCardNumber,
   createEmptyCardDraft,
   fromPersistedCardDraft,
@@ -31,9 +39,11 @@ import {
 import { calculateCheckoutTotals } from '@checkout-flow/catalog'
 import {
   clearCheckoutDraft,
+  getAcceptanceTerms,
   getCheckoutDraft,
   placeOrderAndPay,
   saveCheckoutDraft,
+  tokenizeCard,
   validateCardDraft,
   validateDeliveryDraft,
 } from './usecases'
@@ -65,7 +75,24 @@ export type CheckoutState = {
   isSubmittingOrder: boolean
   /** Stable key for POST /orders across pay retries in the same summary session. */
   paymentIdempotencyKey: string | null
+  /** Provider token for the validated card. In memory only; never persisted. */
+  cardToken: CardToken | null
+  isTokenizingCard: boolean
+  /** Pre-signed acceptance tokens + PDF links shown on the summary. */
+  acceptanceTerms: AcceptanceTerms | null
+  isLoadingAcceptance: boolean
+  acceptanceError: string | null
+  /** Explicit checkbox consent for each contract. */
+  acceptance: AcceptanceState
 }
+
+/** Card fields that are part of the provider token; changing them invalidates it. */
+const TOKEN_BOUND_CARD_FIELDS: readonly (keyof CardDraft)[] = [
+  'number',
+  'holderName',
+  'expiry',
+  'cvv',
+]
 
 type DraftValidationCommits<TDraft> = {
   draft: string
@@ -112,6 +139,12 @@ function emptyState(): CheckoutState {
     orderConflictIssues: null,
     isSubmittingOrder: false,
     paymentIdempotencyKey: null,
+    cardToken: null,
+    isTokenizingCard: false,
+    acceptanceTerms: null,
+    isLoadingAcceptance: false,
+    acceptanceError: null,
+    acceptance: { ...EMPTY_ACCEPTANCE_STATE },
   }
 }
 
@@ -147,6 +180,13 @@ function createInitialState(): CheckoutState {
     orderConflictIssues: null,
     isSubmittingOrder: false,
     paymentIdempotencyKey: null,
+    // Token and consent are session-only: a reload requires re-tokenizing the card.
+    cardToken: null,
+    isTokenizingCard: false,
+    acceptanceTerms: null,
+    isLoadingAcceptance: false,
+    acceptanceError: null,
+    acceptance: { ...EMPTY_ACCEPTANCE_STATE },
   }
 }
 
@@ -171,6 +211,12 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
     isDeliveryValid: (state) => state.isDeliveryValid,
     isCardValid: (state) => state.isCardValid,
     canContinue: (state) => state.isDeliveryValid && state.isCardValid,
+    canPay: (state) =>
+      state.isDeliveryValid &&
+      state.cardToken !== null &&
+      state.acceptanceTerms !== null &&
+      state.acceptance.endUserPolicy &&
+      state.acceptance.personalDataAuth,
     canAdvanceFormStep: (state) => {
       if (state.formStep === 'delivery') return state.isDeliveryValid
       return state.isCardValid
@@ -228,6 +274,24 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
     setPaymentIdempotencyKey(state, paymentIdempotencyKey: string | null) {
       state.paymentIdempotencyKey = paymentIdempotencyKey
     },
+    setCardToken(state, cardToken: CardToken | null) {
+      state.cardToken = cardToken
+    },
+    setTokenizingCard(state, isTokenizingCard: boolean) {
+      state.isTokenizingCard = isTokenizingCard
+    },
+    setAcceptanceTerms(state, acceptanceTerms: AcceptanceTerms | null) {
+      state.acceptanceTerms = acceptanceTerms
+    },
+    setLoadingAcceptance(state, isLoadingAcceptance: boolean) {
+      state.isLoadingAcceptance = isLoadingAcceptance
+    },
+    setAcceptanceError(state, acceptanceError: string | null) {
+      state.acceptanceError = acceptanceError
+    },
+    setAcceptance(state, acceptance: AcceptanceState) {
+      state.acceptance = acceptance
+    },
   },
 
   actions: {
@@ -245,9 +309,24 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       }
       persistState(state)
     },
-    continueToSummary({ commit, state, getters, dispatch }) {
-      if (!getters.canContinue) return
+    async continueToSummary({ commit, state, getters, dispatch }) {
+      if (!getters.canContinue || state.isTokenizingCard) return
 
+      const cardSnapshot: CardDraft = { ...state.draft.card }
+
+      commit('setTokenizingCard', true)
+      const tokenized = await tokenizeCard.execute(cardSnapshot)
+      commit('setTokenizingCard', false)
+
+      if (tokenized.isErr()) {
+        toast.error(tokenized.error.message)
+        return
+      }
+
+      commit('setCardDraft', { ...cardSnapshot, number: '', cvv: '' })
+      commit('setCardErrors', {})
+      commit('setCardValid', false)
+      commit('setCardToken', tokenized.value)
       commit('setModalOpen', false)
       commit('setStep', 'summary')
       if (!state.paymentIdempotencyKey) {
@@ -276,16 +355,20 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       dispatch('backToBag')
     },
     async requestPay({ commit, state, getters, dispatch, rootState }) {
-      if (
-        state.isSubmittingOrder ||
-        state.step === 'processing' ||
-        !getters.canContinue ||
-        state.draft.card.number.trim() === ''
-      ) {
-        if (!getters.canContinue || state.draft.card.number.trim() === '') {
-          toast.error('Enter a valid card before paying')
-        }
+      if (state.isSubmittingOrder || state.step === 'processing') return
+
+      if (!getters.canPay) {
+        toast.error('Complete delivery, confirm your card and accept the terms to pay')
         return
+      }
+
+      // Provider acceptance tokens expire; refresh them right before charging.
+      if (!isAcceptanceTermsFresh(state.acceptanceTerms, Date.now())) {
+        await dispatch('loadAcceptanceTerms')
+        if (!state.acceptanceTerms) {
+          toast.error(state.acceptanceError ?? 'Payment terms are unavailable. Try again.')
+          return
+        }
       }
 
       const idempotencyKey = state.paymentIdempotencyKey ?? crypto.randomUUID()
@@ -293,12 +376,18 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
         commit('setPaymentIdempotencyKey', idempotencyKey)
       }
 
-      const cardSnapshot = { ...state.draft.card }
+      // Snapshot everything the charge needs before the modal/state transitions below.
+      const cardToken = state.cardToken
+      const installments = state.draft.card.installments
+      const acceptanceTerms = state.acceptanceTerms
+      const acceptance: AcceptanceState = { ...state.acceptance }
+      const delivery = state.draft.delivery
+
       const payInput = {
         idempotencyKey,
         cart: rootState.cart.cart,
-        delivery: state.draft.delivery,
-        card: cardSnapshot,
+        delivery,
+        cardToken,
       }
 
       commit('setResult', null)
@@ -334,8 +423,11 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
 
       const result = await placeOrderAndPay.pay({
         transactionUid: pending.value.transactionUid,
-        card: cardSnapshot,
-        delivery: state.draft.delivery,
+        cardToken,
+        installments,
+        acceptanceTerms,
+        acceptance,
+        delivery,
       })
 
       if (result.isErr()) {
@@ -350,24 +442,14 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       commit('setResult', result.value)
 
       if (result.value.status === 'APPROVED') {
-        // Clear sensitive card data only after a successful charge.
-        const sanitizedCard: CardDraft = {
-          ...cardSnapshot,
-          number: '',
-          cvv: '',
-        }
-        commit('setCardDraft', sanitizedCard)
-        applyDraftValidation(commit, validateCardDraft.execute(sanitizedCard), {
-          draft: 'setCardDraft',
-          errors: 'setCardErrors',
-          valid: 'setCardValid',
-          fallbackDraft: sanitizedCard,
-        })
+        // The token has been spent on a successful charge; drop it and the consent flags.
+        commit('setCardToken', null)
+        commit('setAcceptance', { ...EMPTY_ACCEPTANCE_STATE })
         commit('setPaymentIdempotencyKey', null)
         commit('setStep', 'result')
         dispatch('cart/close', undefined, { root: true })
       } else {
-        // Decline/error: keep summary + card so the user can retry.
+        // Decline/error: keep summary + token so the user can retry without re-entering the card.
         commit('setPaymentIdempotencyKey', crypto.randomUUID())
         commit('setStep', 'result')
       }
@@ -447,6 +529,11 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
         ...patch,
       }
 
+      // The token was created from the previous card data; it no longer matches.
+      if (TOKEN_BOUND_CARD_FIELDS.some((field) => field in patch)) {
+        commit('setCardToken', null)
+      }
+
       // Only replace restored hints once the user finishes a valid PAN.
       if ('number' in patch) {
         const derivedLast4 = last4FromValidCardNumber(next.number)
@@ -466,6 +553,30 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
     clearDraft({ commit }) {
       clearCheckoutDraft.execute()
       commit('reset')
+    },
+    /** Loads pre-signed acceptance terms; reuses cached ones while they are fresh. */
+    async loadAcceptanceTerms({ commit, state }) {
+      commit('setLoadingAcceptance', true)
+      commit('setAcceptanceError', null)
+
+      const result = await getAcceptanceTerms.execute({
+        cached: state.acceptanceTerms,
+        now: Date.now(),
+      })
+
+      commit('setLoadingAcceptance', false)
+      result.match(
+        (terms) => {
+          commit('setAcceptanceTerms', terms)
+        },
+        (error) => {
+          commit('setAcceptanceTerms', null)
+          commit('setAcceptanceError', error.message)
+        },
+      )
+    },
+    setTermAccepted({ commit, state }, payload: { term: AcceptanceTermKey; accepted: boolean }) {
+      commit('setAcceptance', { ...state.acceptance, [payload.term]: payload.accepted })
     },
   },
 }

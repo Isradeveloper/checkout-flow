@@ -7,6 +7,10 @@ export const CheckoutErrorCode = {
   CART_EMPTY: 'CHECKOUT_CART_EMPTY',
   ORDER_CONFLICT: 'CHECKOUT_ORDER_CONFLICT',
   PAYMENT_FAILED: 'CHECKOUT_PAYMENT_FAILED',
+  CARD_TOKENIZATION_FAILED: 'CHECKOUT_CARD_TOKENIZATION_FAILED',
+  CARD_NOT_TOKENIZED: 'CHECKOUT_CARD_NOT_TOKENIZED',
+  ACCEPTANCE_UNAVAILABLE: 'CHECKOUT_ACCEPTANCE_UNAVAILABLE',
+  TERMS_NOT_ACCEPTED: 'CHECKOUT_TERMS_NOT_ACCEPTED',
 } as const
 
 export type CheckoutErrorCode = (typeof CheckoutErrorCode)[keyof typeof CheckoutErrorCode]
@@ -48,11 +52,35 @@ export type CheckoutPaymentFailedError = {
 
 export type CheckoutPaymentError = CheckoutOrderConflictError | CheckoutPaymentFailedError
 
+export type CheckoutCardTokenizationError = {
+  code: typeof CheckoutErrorCode.CARD_TOKENIZATION_FAILED
+  message: string
+}
+
+export type CheckoutCardNotTokenizedError = {
+  code: typeof CheckoutErrorCode.CARD_NOT_TOKENIZED
+  message: string
+}
+
+export type CheckoutAcceptanceUnavailableError = {
+  code: typeof CheckoutErrorCode.ACCEPTANCE_UNAVAILABLE
+  message: string
+}
+
+export type CheckoutTermsNotAcceptedError = {
+  code: typeof CheckoutErrorCode.TERMS_NOT_ACCEPTED
+  message: string
+}
+
 export type CheckoutError =
   | CheckoutInvalidDeliveryError
   | CheckoutInvalidCardError
   | CheckoutCartEmptyError
   | CheckoutPaymentError
+  | CheckoutCardTokenizationError
+  | CheckoutCardNotTokenizedError
+  | CheckoutAcceptanceUnavailableError
+  | CheckoutTermsNotAcceptedError
 
 export const checkoutInvalidDelivery = (
   fieldErrors: DeliveryFieldErrors,
@@ -89,4 +117,28 @@ export const checkoutPaymentFailed = (
 ): CheckoutPaymentFailedError => ({
   code: CheckoutErrorCode.PAYMENT_FAILED,
   message,
+})
+
+export const checkoutCardTokenizationFailed = (
+  message = 'We could not verify your card. Check the details and try again.',
+): CheckoutCardTokenizationError => ({
+  code: CheckoutErrorCode.CARD_TOKENIZATION_FAILED,
+  message,
+})
+
+export const checkoutCardNotTokenized = (): CheckoutCardNotTokenizedError => ({
+  code: CheckoutErrorCode.CARD_NOT_TOKENIZED,
+  message: 'Confirm your card details before paying',
+})
+
+export const checkoutAcceptanceUnavailable = (
+  message = 'Payment terms are unavailable. Try again.',
+): CheckoutAcceptanceUnavailableError => ({
+  code: CheckoutErrorCode.ACCEPTANCE_UNAVAILABLE,
+  message,
+})
+
+export const checkoutTermsNotAccepted = (): CheckoutTermsNotAcceptedError => ({
+  code: CheckoutErrorCode.TERMS_NOT_ACCEPTED,
+  message: 'Accept both payment terms to continue',
 })

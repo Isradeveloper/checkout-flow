@@ -16,7 +16,7 @@ const store = useStore()
 
 const cart = computed(() => store.state.cart.cart as Cart)
 const totals = computed(() => store.getters['checkout/summaryTotals'] as CheckoutTotals)
-const canPay = computed(() => store.getters['checkout/canContinue'] as boolean)
+const canPay = computed(() => store.getters['checkout/canPay'] as boolean)
 const isSubmittingOrder = computed(
   () => store.state.checkout.isSubmittingOrder as boolean,
 )

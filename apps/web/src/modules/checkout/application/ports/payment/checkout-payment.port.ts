@@ -1,5 +1,6 @@
 import type { ResultAsync } from 'neverthrow'
-import type { CardDraft } from '../../../domain/card'
+import type { AcceptancePayload } from '../../../domain/acceptance'
+import type { CardToken } from '../../../domain/card-token'
 import type { CheckoutResult } from '../../../domain/checkout-result'
 import type { DeliveryDraft } from '../../../domain/delivery'
 import type { CheckoutPaymentError } from '../../../domain/errors/checkout.errors'
@@ -33,7 +34,9 @@ export type CreatePendingOrderOutput = {
 
 export type PayTransactionInput = {
   transactionUid: string
-  card: Pick<CardDraft, 'number' | 'holderName' | 'expiry' | 'cvv' | 'installments'>
+  cardToken: CardToken
+  installments: number
+  acceptance: AcceptancePayload
   delivery: DeliveryDraft
 }
 

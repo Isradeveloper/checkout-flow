@@ -1,11 +1,16 @@
 import { errAsync, type ResultAsync } from 'neverthrow'
 import type { Cart } from '@/modules/cart/domain/cart'
-import type { CardDraft } from '../../domain/card'
+import {
+  buildAcceptancePayload,
+  type AcceptanceState,
+  type AcceptanceTerms,
+} from '../../domain/acceptance'
+import type { CardToken } from '../../domain/card-token'
 import type { CheckoutResult } from '../../domain/checkout-result'
 import type { DeliveryDraft } from '../../domain/delivery'
 import {
+  checkoutCardNotTokenized,
   checkoutCartEmpty,
-  checkoutInvalidCard,
   checkoutInvalidDelivery,
   type CheckoutError,
 } from '../../domain/errors/checkout.errors'
@@ -13,19 +18,21 @@ import type {
   CheckoutPaymentPort,
   CreatePendingOrderOutput,
 } from '../ports/payment/checkout-payment.port'
-import { ValidateCardDraftUseCase } from './validate-card-draft.use-case'
 import { ValidateDeliveryDraftUseCase } from './validate-delivery-draft.use-case'
 
 export type PlaceOrderAndPayInput = {
   idempotencyKey: string
   cart: Cart
   delivery: DeliveryDraft
-  card: CardDraft
+  cardToken: CardToken | null
 }
 
 export type PayPendingOrderInput = {
   transactionUid: string
-  card: CardDraft
+  cardToken: CardToken | null
+  installments: number
+  acceptanceTerms: AcceptanceTerms | null
+  acceptance: AcceptanceState
   delivery: DeliveryDraft
 }
 
@@ -33,10 +40,8 @@ export class PlaceOrderAndPayUseCase {
   constructor(
     private readonly checkoutPayment: CheckoutPaymentPort,
     private readonly validateDelivery: ValidateDeliveryDraftUseCase,
-    private readonly validateCard: ValidateCardDraftUseCase,
   ) {}
 
-  /** Creates PENDING order only — call before opening the payment result modal. */
   createPending(
     input: PlaceOrderAndPayInput,
   ): ResultAsync<CreatePendingOrderOutput, CheckoutError> {
@@ -49,9 +54,8 @@ export class PlaceOrderAndPayUseCase {
       return errAsync(checkoutInvalidDelivery(deliveryResult.error.fieldErrors))
     }
 
-    const cardResult = this.validateCard.execute(input.card)
-    if (cardResult.isErr()) {
-      return errAsync(checkoutInvalidCard(cardResult.error.fieldErrors))
+    if (!input.cardToken) {
+      return errAsync(checkoutCardNotTokenized())
     }
 
     const delivery = deliveryResult.value
@@ -75,41 +79,27 @@ export class PlaceOrderAndPayUseCase {
     })
   }
 
-  /** Charges after a successful createPending — safe to show payment processing UI. */
   pay(input: PayPendingOrderInput): ResultAsync<CheckoutResult, CheckoutError> {
     const deliveryResult = this.validateDelivery.execute(input.delivery)
     if (deliveryResult.isErr()) {
       return errAsync(checkoutInvalidDelivery(deliveryResult.error.fieldErrors))
     }
 
-    const cardResult = this.validateCard.execute(input.card)
-    if (cardResult.isErr()) {
-      return errAsync(checkoutInvalidCard(cardResult.error.fieldErrors))
+    if (!input.cardToken) {
+      return errAsync(checkoutCardNotTokenized())
     }
 
-    const delivery = deliveryResult.value
-    const card = cardResult.value
+    const acceptance = buildAcceptancePayload(input.acceptanceTerms, input.acceptance)
+    if (acceptance.isErr()) {
+      return errAsync(acceptance.error)
+    }
 
     return this.checkoutPayment.payTransaction({
       transactionUid: input.transactionUid,
-      card: {
-        number: card.number,
-        holderName: card.holderName,
-        expiry: card.expiry,
-        cvv: card.cvv,
-        installments: card.installments,
-      },
-      delivery,
+      cardToken: input.cardToken,
+      installments: input.installments,
+      acceptance: acceptance.value,
+      delivery: deliveryResult.value,
     })
-  }
-
-  execute(input: PlaceOrderAndPayInput): ResultAsync<CheckoutResult, CheckoutError> {
-    return this.createPending(input).andThen((pending) =>
-      this.pay({
-        transactionUid: pending.transactionUid,
-        card: input.card,
-        delivery: input.delivery,
-      }),
-    )
   }
 }

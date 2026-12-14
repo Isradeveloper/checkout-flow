@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CheckoutTotals } from '@checkout-flow/catalog'
 import { formatCOP } from '@/shared/utils/currency'
+import CheckoutSummaryAcceptance from './CheckoutSummaryAcceptance.vue'
 
 defineProps<{
   totals: CheckoutTotals
@@ -32,8 +33,10 @@ defineEmits<{
     </dl>
 
     <p v-if="!canPay" class="text-sm text-white/70 sm:text-right">
-      Update delivery or payment details before paying.
+      Complete delivery, confirm your card and accept the terms to pay.
     </p>
+
+    <CheckoutSummaryAcceptance />
 
     <div
       class="flex flex-col gap-5 border-t border-white/15 pt-5 sm:flex-row sm:items-center sm:justify-between"
