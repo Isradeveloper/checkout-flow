@@ -9,12 +9,14 @@ describe('persisted card draft helpers', () => {
         holderName: 'Ada Lovelace',
         expiry: '12/30',
         cvv: '123',
+        installments: 3,
       }),
     ).toEqual({
       holderName: 'Ada Lovelace',
       expiry: '12/30',
       last4: '1111',
       brand: 'visa',
+      installments: 3,
     })
   })
 
@@ -26,6 +28,7 @@ describe('persisted card draft helpers', () => {
           holderName: 'Ada Lovelace',
           expiry: '12/30',
           cvv: '',
+          installments: 1,
         },
         '1111',
         'visa',
@@ -35,6 +38,7 @@ describe('persisted card draft helpers', () => {
       expiry: '12/30',
       last4: '1111',
       brand: 'visa',
+      installments: 1,
     })
   })
 
@@ -45,6 +49,7 @@ describe('persisted card draft helpers', () => {
         holderName: 'Ada',
         expiry: '12/30',
         cvv: '',
+        installments: 1,
       },
       '1111',
       'visa',
@@ -61,6 +66,7 @@ describe('persisted card draft helpers', () => {
           holderName: 'Ada Lovelace',
           expiry: '12/30',
           cvv: '',
+          installments: 1,
         },
         '1111',
         'visa',
@@ -70,6 +76,7 @@ describe('persisted card draft helpers', () => {
       expiry: '12/30',
       last4: '1111',
       brand: 'visa',
+      installments: 1,
     })
   })
 
@@ -80,12 +87,14 @@ describe('persisted card draft helpers', () => {
         expiry: '12/30',
         last4: '1111',
         brand: 'visa',
+        installments: 6,
       }),
     ).toEqual({
       number: '',
       holderName: 'Ada Lovelace',
       expiry: '12/30',
       cvv: '',
+      installments: 6,
     })
   })
 
@@ -96,12 +105,14 @@ describe('persisted card draft helpers', () => {
         holderName: 'Ada',
         expiry: '',
         cvv: '',
+        installments: 1,
       }),
     ).toEqual({
       holderName: 'Ada',
       expiry: '',
       last4: null,
       brand: null,
+      installments: 1,
     })
   })
 })

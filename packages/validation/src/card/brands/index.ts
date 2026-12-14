@@ -25,6 +25,22 @@ export const CARD_BRANDS = [
 
 export type CardBrand = (typeof CARD_BRANDS)[number] | (string & {})
 
+/** Brands accepted by checkout (Visa, Mastercard, American Express). */
+export const ACCEPTED_CARD_BRANDS = [
+  'visa',
+  'mastercard',
+  'american-express',
+] as const
+
+export type AcceptedCardBrand = (typeof ACCEPTED_CARD_BRANDS)[number]
+
+export function isAcceptedCardBrand(
+  value: string | null | undefined,
+): value is AcceptedCardBrand {
+  if (!value) return false
+  return (ACCEPTED_CARD_BRANDS as readonly string[]).includes(value)
+}
+
 /**
  * Returns `card-validator` brand `type` for the PAN, or `null` if unknown / invalid.
  * Hints brand while typing (incomplete length); clears once the PAN hits a brand

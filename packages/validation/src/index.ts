@@ -1,4 +1,6 @@
 export {
+  ACCEPTED_CARD_BRANDS,
+  CARD_BRAND_NOT_ACCEPTED_MESSAGE,
   CARD_BRANDS,
   CARD_CVV_ALLOWED_LENGTHS,
   CARD_CVV_MAX_LENGTH,
@@ -14,10 +16,12 @@ export {
   detectCardBrand,
   formatCardExpiryInput,
   formatCardNumberInput,
+  isAcceptedCardBrand,
   isCardExpiryValid,
   isCardNumberValid,
   isCvvValid,
   parseCardExpiry,
+  type AcceptedCardBrand,
   type CardBrand,
   type CardExpiryParts,
 } from './card/index.js'

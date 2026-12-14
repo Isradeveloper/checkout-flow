@@ -70,6 +70,10 @@ const processingTransaction: Transaction = {
   requestHash: 'hash-1',
   amount: 113_000,
   currency: 'COP',
+  installments: 1,
+  cardLast4: null,
+  cardExpMonth: null,
+  cardExpYear: null,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-01'),
   status: {
@@ -94,6 +98,14 @@ const validCard = {
   holderName: 'Ana Perez',
   expiry: '12/30',
   cvv: '123',
+  installments: 1,
+};
+
+const expectedCardMeta = {
+  installments: 1,
+  cardLast4: '4242',
+  cardExpMonth: 12,
+  cardExpYear: 2030,
 };
 
 const validDelivery = {
@@ -101,6 +113,8 @@ const validDelivery = {
   lastName: 'Perez',
   email: 'ana@example.com',
   phone: '+57 300 123 4567',
+  identificationTypeCode: 'CC',
+  identificationNumber: '1234567890',
   address: 'Calle 1 #2-3',
   city: 'Bogota',
   state: 'Cundinamarca',
@@ -176,6 +190,7 @@ describe('PayTransactionUseCase', () => {
       transactionStatusCode: TransactionStatusCode.APPROVED,
       orderStatusCode: OrderStatusCode.PAID,
       delivery: validDelivery,
+      card: expectedCardMeta,
     });
   });
 
@@ -229,6 +244,10 @@ describe('PayTransactionUseCase', () => {
       providerRef: 'stub_declined',
       transactionStatusCode: TransactionStatusCode.DECLINED,
       orderStatusCode: OrderStatusCode.FAILED,
+      card: {
+        ...expectedCardMeta,
+        cardLast4: '0002',
+      },
     });
   });
 

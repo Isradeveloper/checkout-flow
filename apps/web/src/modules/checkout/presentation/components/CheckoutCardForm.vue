@@ -2,6 +2,9 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import {
+  CARD_INSTALLMENT_OPTIONS,
+} from '@checkout-flow/catalog'
+import {
   CARD_CVV_MAX_LENGTH,
   CARD_NUMBER_DISPLAY_MAX_LENGTH,
   CARD_NUMBER_MAX_LENGTH,
@@ -16,6 +19,7 @@ import CheckoutCardBrandIcon from './CheckoutCardBrandIcon.vue'
 import CheckoutCardBrandList from './CheckoutCardBrandList.vue'
 import FormField from '@/shared/presentation/components/FormField.vue'
 import FormSection from '@/shared/presentation/components/FormSection.vue'
+import FormSelect from '@/shared/presentation/components/FormSelect.vue'
 import { useTouchedFields } from '@/shared/presentation/composables/use-touched-fields'
 
 const store = useStore()
@@ -32,12 +36,18 @@ const previousCardHint = computed(() =>
   !card.value.number && cardLast4.value ? `Previously ending in ${cardLast4.value}` : null,
 )
 
+const installmentOptions = CARD_INSTALLMENT_OPTIONS.map((value) => ({
+  value: String(value),
+  label: String(value),
+}))
+
 const { markTouched, fieldError } = useTouchedFields<CardField>(errors)
 
-function normalizeField(field: CardField, value: string): string {
+function normalizeField(field: CardField, value: string): string | number {
   if (field === 'number') return onlyDigits(value).slice(0, CARD_NUMBER_MAX_LENGTH)
   if (field === 'cvv') return onlyDigits(value).slice(0, CARD_CVV_MAX_LENGTH)
   if (field === 'expiry') return formatCardExpiryInput(value)
+  if (field === 'installments') return Number(value)
   return value
 }
 
@@ -118,5 +128,17 @@ function updateField(field: CardField, value: string) {
         @blur="markTouched('cvv')"
       />
     </div>
+
+    <FormSelect
+      id="card-installments"
+      label="Installments"
+      required
+      placeholder="Select installments"
+      :model-value="String(card.installments)"
+      :options="installmentOptions"
+      :error="fieldError('installments')"
+      @update:model-value="updateField('installments', $event)"
+      @blur="markTouched('installments')"
+    />
   </FormSection>
 </template>

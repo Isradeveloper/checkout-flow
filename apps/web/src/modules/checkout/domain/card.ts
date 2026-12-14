@@ -1,3 +1,4 @@
+import { DEFAULT_CARD_INSTALLMENTS } from '@checkout-flow/catalog'
 import {
   cardNumberLast4,
   detectCardBrand,
@@ -10,6 +11,7 @@ export type CardDraft = {
   holderName: string
   expiry: string
   cvv: string
+  installments: number
 }
 
 /**
@@ -21,6 +23,7 @@ export type PersistedCardDraft = {
   expiry: string
   last4: string | null
   brand: CardBrand | null
+  installments: number
 }
 
 export type CardField = keyof CardDraft
@@ -32,6 +35,7 @@ export const EMPTY_CARD_DRAFT: CardDraft = {
   holderName: '',
   expiry: '',
   cvv: '',
+  installments: DEFAULT_CARD_INSTALLMENTS,
 }
 
 export function createEmptyCardDraft(): CardDraft {
@@ -64,6 +68,7 @@ export function toPersistedCardDraft(
     expiry: card.expiry,
     last4: last4FromValidCardNumber(card.number) ?? fallbackLast4,
     brand: brandFromValidCardNumber(card.number) ?? fallbackBrand,
+    installments: card.installments,
   }
 }
 
@@ -74,5 +79,6 @@ export function fromPersistedCardDraft(card: PersistedCardDraft): CardDraft {
     holderName: card.holderName,
     expiry: card.expiry,
     cvv: '',
+    installments: card.installments,
   }
 }

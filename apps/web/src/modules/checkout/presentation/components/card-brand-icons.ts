@@ -1,4 +1,4 @@
-import type { CardBrand } from '@checkout-flow/validation'
+import { ACCEPTED_CARD_BRANDS, type CardBrand } from '@checkout-flow/validation'
 import type { PaymentProvider } from '@tabler/payments-vue'
 
 export type CardBrandIcon = {
@@ -7,8 +7,7 @@ export type CardBrandIcon = {
   label: string
 }
 
-/** Brands we can render with Tabler logos (stable row order). */
-export const CARD_BRAND_ICONS: readonly CardBrandIcon[] = [
+const ALL_CARD_BRAND_ICONS: readonly CardBrandIcon[] = [
   { brand: 'visa', slug: 'visa', label: 'Visa' },
   { brand: 'mastercard', slug: 'mastercard', label: 'Mastercard' },
   { brand: 'american-express', slug: 'americanexpress', label: 'American Express' },
@@ -21,9 +20,17 @@ export const CARD_BRAND_ICONS: readonly CardBrandIcon[] = [
   { brand: 'mir', slug: 'mir', label: 'Mir' },
 ] as const
 
-const iconByBrand = new Map(CARD_BRAND_ICONS.map((item) => [item.brand, item]))
+/** Brands accepted at checkout (Visa / Mastercard / Amex). */
+export const CARD_BRAND_ICONS: readonly CardBrandIcon[] = ALL_CARD_BRAND_ICONS.filter(
+  (item) => (ACCEPTED_CARD_BRANDS as readonly string[]).includes(item.brand),
+)
+
+const iconByBrand = new Map(ALL_CARD_BRAND_ICONS.map((item) => [item.brand, item]))
 
 export function getCardBrandIcon(brand: CardBrand | null): CardBrandIcon | null {
   if (!brand) return null
-  return iconByBrand.get(brand) ?? null
+  const icon = iconByBrand.get(brand) ?? null
+  if (!icon) return null
+  if (!(ACCEPTED_CARD_BRANDS as readonly string[]).includes(icon.brand)) return null
+  return icon
 }

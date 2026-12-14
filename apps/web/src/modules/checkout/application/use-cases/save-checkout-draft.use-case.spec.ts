@@ -32,6 +32,7 @@ describe('SaveCheckoutDraftUseCase', () => {
         holderName: 'Ada Lovelace',
         expiry: '12/30',
         cvv: '123',
+        installments: 3,
       },
       cardLast4: null,
       cardBrand: null,
@@ -47,6 +48,7 @@ describe('SaveCheckoutDraftUseCase', () => {
         expiry: '12/30',
         last4: '1111',
         brand: 'visa',
+        installments: 3,
       },
       step: 'form',
       formStep: 'card',
@@ -80,6 +82,7 @@ describe('SaveCheckoutDraftUseCase', () => {
           expiry: '12/30',
           last4: '1111',
           brand: 'visa',
+          installments: 1,
         },
       }),
     )

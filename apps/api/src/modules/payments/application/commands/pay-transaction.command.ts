@@ -5,6 +5,7 @@ export type PayTransactionCardCommand = {
   holderName: string;
   expiry: string;
   cvv: string;
+  installments: number;
 };
 
 export type PayTransactionCommand = {
