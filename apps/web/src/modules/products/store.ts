@@ -4,6 +4,9 @@ import { getProductByUid, getProducts } from './usecases'
 
 export type ProductsState = {
   items: Product[]
+  total: number
+  currentPage: number
+  pageSize: number
   current: Product | null
   loading: boolean
   error: string | null
@@ -14,6 +17,9 @@ export const productsModule: Module<ProductsState, unknown> = {
 
   state: (): ProductsState => ({
     items: [],
+    total: 0,
+    currentPage: 1,
+    pageSize: 10,
     current: null,
     loading: false,
     error: null,
@@ -26,8 +32,13 @@ export const productsModule: Module<ProductsState, unknown> = {
     setError(state, error: string | null) {
       state.error = error
     },
-    setItems(state, items: Product[]) {
-      state.items = items
+    setProducts(state, payload: { items: Product[]; total: number }) {
+      state.items = payload.items
+      state.total = payload.total
+    },
+    setPagination(state, payload: { page: number; pageSize: number }) {
+      state.currentPage = payload.page
+      state.pageSize = payload.pageSize
     },
     setCurrent(state, product: Product | null) {
       state.current = product
@@ -35,19 +46,22 @@ export const productsModule: Module<ProductsState, unknown> = {
   },
 
   actions: {
-    async loadAll({ commit, dispatch }) {
+    async loadAll({ commit, dispatch }, page = 1) {
       commit('setLoading', true)
       commit('setError', null)
 
-      const result = await getProducts.execute()
+      const pageSize = 10
+
+      const result = await getProducts.execute(page, pageSize)
 
       result.match(
-        (items) => {
-          commit('setItems', items)
-          dispatch('cart/syncStock', undefined, { root: true })
+        (data) => {
+          commit('setProducts', data)
+          commit('setPagination', { page, pageSize })
+          dispatch('cart/syncFromProducts', undefined, { root: true })
         },
         (error) => {
-          commit('setItems', [])
+          commit('setProducts', { items: [], total: 0 })
           commit('setError', error.message)
         },
       )
@@ -65,7 +79,7 @@ export const productsModule: Module<ProductsState, unknown> = {
       result.match(
         (product) => {
           commit('setCurrent', product)
-          dispatch('cart/syncStock', undefined, { root: true })
+          dispatch('cart/syncFromProducts', undefined, { root: true })
         },
         (error) => {
           commit('setError', error.message)

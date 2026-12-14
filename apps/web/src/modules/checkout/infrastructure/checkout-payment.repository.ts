@@ -37,6 +37,10 @@ type OrderConflictIssueDto = {
   message: string
   productUid?: string
   productName?: string | null
+  expectedUnitPrice?: number
+  currentUnitPrice?: number
+  requestedQuantity?: number
+  availableStock?: number
 }
 
 function mapCreatePendingError(error: unknown): CheckoutPaymentError {
@@ -54,6 +58,10 @@ function mapCreatePendingError(error: unknown): CheckoutPaymentError {
           message: issue.message,
           productUid: issue.productUid,
           productName: issue.productName ?? null,
+          expectedUnitPrice: issue.expectedUnitPrice,
+          currentUnitPrice: issue.currentUnitPrice,
+          requestedQuantity: issue.requestedQuantity,
+          availableStock: issue.availableStock,
         })),
       )
     }

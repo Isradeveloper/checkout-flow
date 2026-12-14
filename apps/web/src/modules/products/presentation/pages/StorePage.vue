@@ -3,17 +3,26 @@ import { computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import type { Product } from '../../domain/product'
 import ProductCard from '../components/ProductCard.vue'
+import Pagination from '@/shared/presentation/components/ui/Pagination.vue'
 
 const store = useStore()
 const products = computed(() => store.state.products.items as Product[])
 const loading = computed(() => store.state.products.loading as boolean)
 const error = computed(() => store.state.products.error as string | null)
+const totalProducts = computed(() => store.state.products.total as number)
+const currentPage = computed(() => store.state.products.currentPage as number)
+const pageSize = computed(() => store.state.products.pageSize as number)
 
 const tones = ['bg-[#e8e3dc]', 'bg-[#e5e8e2]', 'bg-[#e8e5df]', 'bg-[#e5e8e8]']
 
 onMounted(() => {
   void store.dispatch('products/loadAll')
 })
+
+function onPageChange(page: number) {
+  void store.dispatch('products/loadAll', page)
+  document.querySelector('#shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 function onAddToCart({ product, quantity }: { product: Product; quantity: number }) {
   store.dispatch('cart/addProduct', { product, quantity })
@@ -61,9 +70,7 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
     <section id="shop" class="mx-auto max-w-7xl scroll-mt-24 px-5 pb-20 sm:px-8">
       <div class="flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
         <div>
-          <p
-            class="inline-block bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-primary-foreground"
-          >
+          <p class="inline-block bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-primary-foreground">
             THE FORMA EDIT
           </p>
           <h2 class="mt-2 text-3xl font-medium tracking-[-0.04em] sm:text-4xl">
@@ -74,8 +81,8 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
           </p>
         </div>
         <p v-if="!loading && !error" class="text-xs font-medium text-slate-400">
-          {{ products.length }}
-          {{ products.length === 1 ? 'object' : 'objects' }}
+          {{ totalProducts }}
+          {{ totalProducts === 1 ? 'object' : 'objects' }}
         </p>
       </div>
 
@@ -110,13 +117,24 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
         No products available right now.
       </div>
 
-      <div v-else class="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        <ProductCard
-          v-for="(product, index) in products"
-          :key="product.uid"
-          :product="product"
-          :tone="tones[index % tones.length]"
-          @add-to-cart="onAddToCart"
+      <div v-else>
+        <div class="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ProductCard
+            v-for="(product, index) in products"
+            :key="product.uid"
+            :product="product"
+            :tone="tones[index % tones.length]"
+            @add-to-cart="onAddToCart"
+          />
+        </div>
+
+        <Pagination
+          v-if="true"
+          :current-page="currentPage"
+          :total-pages="Math.ceil(totalProducts / pageSize)"
+          :total-items="totalProducts"
+          :page-size="pageSize"
+          @change-page="onPageChange"
         />
       </div>
     </section>

@@ -20,6 +20,24 @@ export class CartItem {
       this.maxQuantity,
     )
   }
+
+  withUnitPrice(unitPrice: number): CartItem {
+    return new CartItem(
+      this.productUid,
+      this.sku,
+      this.name,
+      unitPrice,
+      this.imageUrl,
+      this.quantity,
+      this.maxQuantity,
+    )
+  }
+}
+
+export type CatalogSnapshotItem = {
+  productUid: string
+  unitPrice: number
+  stock: number
 }
 
 export class Cart {
@@ -91,19 +109,34 @@ export class Cart {
     )
   }
 
-  syncStockLimits(stockByUid: ReadonlyMap<string, number>): Cart {
+  syncStockLimits(
+    stockByUid: ReadonlyMap<string, number>,
+    priceByUid: ReadonlyMap<string, number> = new Map(),
+  ): Cart {
     let changed = false
     const items: CartItem[] = []
 
     for (const item of this.items) {
       const stock = stockByUid.get(item.productUid)
+      const currentPrice = priceByUid.get(item.productUid)
+      const nextUnitPrice = currentPrice ?? item.unitPrice
+
       if (stock === undefined) {
-        items.push(item)
+        if (nextUnitPrice !== item.unitPrice) {
+          changed = true
+          items.push(item.withUnitPrice(nextUnitPrice))
+        } else {
+          items.push(item)
+        }
         continue
       }
 
       const nextQuantity = Math.min(item.quantity, Math.max(0, stock))
-      if (nextQuantity === item.quantity && item.maxQuantity === stock) {
+      if (
+        nextQuantity === item.quantity &&
+        item.maxQuantity === stock &&
+        nextUnitPrice === item.unitPrice
+      ) {
         items.push(item)
         continue
       }
@@ -116,7 +149,7 @@ export class Cart {
           item.productUid,
           item.sku,
           item.name,
-          item.unitPrice,
+          nextUnitPrice,
           item.imageUrl,
           nextQuantity,
           stock,
@@ -125,6 +158,10 @@ export class Cart {
     }
 
     return changed ? new Cart(items) : this
+  }
+
+  syncPrices(priceByUid: ReadonlyMap<string, number>): Cart {
+    return this.syncStockLimits(new Map(), priceByUid)
   }
 
   removeItem(productUid: string): Cart {

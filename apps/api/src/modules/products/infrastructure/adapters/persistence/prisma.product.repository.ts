@@ -10,7 +10,13 @@ import { ProductRepositoryPort } from '../../../application/ports/persistence/pr
 import type { Product } from '../../../domain/entities/product.entity.js';
 import type { ProductError } from '../../../domain/errors/product.errors.js';
 import { mapPrismaProductToDomain } from './mappers/product.mapper.js';
-
+import type { ListProductsCommand } from '../../../application/commands/list-products.command.js';
+import type { PaginatedResult } from '../../../../common/domain/types/pagination.js';
+import {
+  buildPaginatedResult,
+  normalizePaginationQuery,
+} from '../../../../common/domain/types/pagination.js';
+  
 const productWithRelations = {
   images: true,
 } as const;
@@ -21,15 +27,31 @@ export class PrismaProductRepository extends ProductRepositoryPort {
     super();
   }
 
-  findAll(): ResultAsync<Product[], ProductError> {
+  findAll(command: ListProductsCommand): ResultAsync<PaginatedResult<Product>, ProductError> {
+    const { page, pageSize } = normalizePaginationQuery(command);
+    
     return ResultAsync.fromSafePromise(
-      this.withExpiredReservationsReleased(() =>
-        this.prisma.product.findMany({
-          where: { deletedAt: null },
-          include: productWithRelations,
-        }),
-      ),
-    ).map((products) => products.map(mapPrismaProductToDomain));
+      this.withExpiredReservationsReleased(async () => {
+        const [products, totalItems] = await this.prisma.$transaction([
+          this.prisma.product.findMany({
+            where: { deletedAt: null },
+            include: productWithRelations,
+            skip: (page - 1) * pageSize,
+            take: pageSize,
+          }),
+          this.prisma.product.count({
+            where: { deletedAt: null },
+          }),
+        ]);
+        
+        return buildPaginatedResult({
+          items: products.map(mapPrismaProductToDomain),
+          page,
+          pageSize,
+          totalItems,
+        });
+      }),
+    );
   }
 
   findByUid(uid: string): ResultAsync<Product | null, ProductError> {

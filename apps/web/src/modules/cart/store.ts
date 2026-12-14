@@ -7,6 +7,8 @@ import {
   clearCart,
   getCart,
   removeProductFromCart,
+  syncCartCatalog,
+  syncCartPrices,
   syncCartStock,
   updateCartItemQuantity,
 } from './usecases'
@@ -48,6 +50,20 @@ function buildStockMap(rootState: RootState): Map<string, number> {
   return stockByUid
 }
 
+function buildPriceMap(rootState: RootState): Map<string, number> {
+  const priceByUid = new Map<string, number>()
+
+  for (const product of rootState.products.items) {
+    priceByUid.set(product.uid, product.price)
+  }
+
+  if (rootState.products.current) {
+    priceByUid.set(rootState.products.current.uid, rootState.products.current.price)
+  }
+
+  return priceByUid
+}
+
 export const cartModule: Module<CartState, RootState> = {
   namespaced: true,
 
@@ -87,8 +103,34 @@ export const cartModule: Module<CartState, RootState> = {
       commit('setOpen', nextOpen)
       if (nextOpen) dispatch('syncStock')
     },
+    // Open/toggle path: only stock limits. Prices must not be rebuilt from the
+    // in-memory catalog here, or a price just applied from an order conflict
+    // (e.g. PRICE_MISMATCH on Review bag) gets reverted to the stale price.
     syncStock({ commit, rootState }) {
       syncCartStock.execute(buildStockMap(rootState)).map((cart) => {
+        commit('setCart', cart)
+      })
+    },
+    // Fresh-fetch path (products/loadAll, loadByUid): sync stock and prices
+    // from the just-loaded catalog snapshot.
+    syncFromProducts({ commit, rootState }) {
+      syncCartCatalog.execute(buildStockMap(rootState), buildPriceMap(rootState)).map((cart) => {
+        commit('setCart', cart)
+      })
+    },
+    syncPrices({ commit }, priceByUid: ReadonlyMap<string, number>) {
+      syncCartPrices.execute(priceByUid).map((cart) => {
+        commit('setCart', cart)
+      })
+    },
+    syncCatalog(
+      { commit },
+      payload: {
+        priceByUid: ReadonlyMap<string, number>
+        stockByUid: ReadonlyMap<string, number>
+      },
+    ) {
+      syncCartCatalog.execute(payload.stockByUid, payload.priceByUid).map((cart) => {
         commit('setCart', cart)
       })
     },

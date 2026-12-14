@@ -202,6 +202,39 @@ function persistState(state: CheckoutState) {
   })
 }
 
+function catalogUpdatesFromIssues(
+  issues: CheckoutOrderConflictIssue[] | null | undefined,
+): { priceByUid: Map<string, number>; stockByUid: Map<string, number> } {
+  const priceByUid = new Map<string, number>()
+  const stockByUid = new Map<string, number>()
+
+  for (const issue of issues ?? []) {
+    if (!issue.productUid) continue
+
+    if (
+      issue.code === 'PRICE_MISMATCH' &&
+      typeof issue.currentUnitPrice === 'number' &&
+      Number.isFinite(issue.currentUnitPrice)
+    ) {
+      priceByUid.set(issue.productUid, issue.currentUnitPrice)
+    }
+
+    if (
+      issue.code === 'INSUFFICIENT_STOCK' &&
+      typeof issue.availableStock === 'number' &&
+      Number.isFinite(issue.availableStock)
+    ) {
+      stockByUid.set(issue.productUid, Math.max(0, Math.floor(issue.availableStock)))
+    }
+
+    if (issue.code === 'PRODUCT_NOT_FOUND') {
+      stockByUid.set(issue.productUid, 0)
+    }
+  }
+
+  return { priceByUid, stockByUid }
+}
+
 export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
   namespaced: true,
 
@@ -350,7 +383,11 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
     dismissOrderConflict({ commit }) {
       commit('setOrderConflictIssues', null)
     },
-    reviewBagAfterConflict({ commit, dispatch }) {
+    reviewBagAfterConflict({ commit, state, dispatch }) {
+      const { priceByUid, stockByUid } = catalogUpdatesFromIssues(state.orderConflictIssues)
+      if (priceByUid.size > 0 || stockByUid.size > 0) {
+        dispatch('cart/syncCatalog', { priceByUid, stockByUid }, { root: true })
+      }
       commit('setOrderConflictIssues', null)
       dispatch('backToBag')
     },
@@ -403,12 +440,12 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       if (pending.isErr()) {
         const error = pending.error
         if (error.code === CheckoutErrorCode.ORDER_CONFLICT) {
-          commit(
-            'setOrderConflictIssues',
+          const issues =
             error.issues.length > 0
               ? error.issues
-              : [{ code: 'ORDER_CONFLICT', message: error.message }],
-          )
+              : [{ code: 'ORDER_CONFLICT', message: error.message }]
+
+          commit('setOrderConflictIssues', issues)
           commit('setStep', 'summary')
           persistState(state)
           return
@@ -451,6 +488,7 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
         commit('setPaymentIdempotencyKey', null)
         commit('setStep', 'result')
         dispatch('cart/close', undefined, { root: true })
+        void dispatch('products/loadAll', undefined, { root: true })
       } else {
         // Decline/error: keep card + payment idempotency; 
         // spent acceptance tokens must be refetched by the next 'requestPay' call via 'forceRefresh'.

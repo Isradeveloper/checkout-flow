@@ -37,6 +37,10 @@ export type CheckoutOrderConflictIssue = {
   message: string
   productUid?: string
   productName?: string | null
+  expectedUnitPrice?: number
+  currentUnitPrice?: number
+  requestedQuantity?: number
+  availableStock?: number
 }
 
 export type CheckoutOrderConflictError = {
