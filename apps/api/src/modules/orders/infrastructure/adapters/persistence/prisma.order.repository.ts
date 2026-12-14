@@ -330,6 +330,10 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       data: {
         transactionStatusId: transactionStatus.id,
         providerRef: command.providerRef,
+        installments: command.card.installments,
+        cardLast4: command.card.cardLast4,
+        cardExpMonth: command.card.cardExpMonth,
+        cardExpYear: command.card.cardExpYear,
       },
     });
 

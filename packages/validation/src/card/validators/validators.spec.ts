@@ -20,6 +20,10 @@ describe('isCardNumberValid', () => {
       expect(isCardNumberValid(value)).toBe(false)
     },
   )
+
+  it('rejects Discover even when Luhn-valid', () => {
+    expect(isCardNumberValid('6011111111111117')).toBe(false)
+  })
 })
 
 describe('isCvvValid', () => {

@@ -44,12 +44,20 @@ export class PayTransactionUseCase {
             .andThen(() => errAsync(parsedCard.error));
         }
 
+        const {
+          chargeCard,
+          installments,
+          cardLast4,
+          cardExpMonth,
+          cardExpYear,
+        } = parsedCard.value;
+
         return this.paymentGateway
           .charge({
             reference: transaction.uid,
             amount: transaction.amount,
             currency: transaction.currency,
-            card: parsedCard.value,
+            card: chargeCard,
           })
           .orElse((gatewayError) =>
             this.orderRepository
@@ -63,6 +71,12 @@ export class PayTransactionUseCase {
                 orderId: order.id,
                 charge,
                 delivery: command.delivery,
+                card: {
+                  installments,
+                  cardLast4,
+                  cardExpMonth,
+                  cardExpYear,
+                },
               }),
             ),
           );

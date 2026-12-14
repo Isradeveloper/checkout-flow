@@ -1,4 +1,8 @@
 import {
+  CARD_INSTALLMENT_OPTIONS,
+  isCardInstallmentOption,
+} from '@checkout-flow/catalog';
+import {
   CARD_CVV_MAX_LENGTH,
   CARD_CVV_MESSAGE,
   CARD_EXPIRY_EXPIRED_MESSAGE,
@@ -11,7 +15,9 @@ import {
   isCvvValid,
   onlyDigits,
 } from '@checkout-flow/validation';
+import { Type } from 'class-transformer';
 import {
+  IsInt,
   IsNotEmpty,
   IsString,
   Matches,
@@ -64,4 +70,17 @@ export class PayTransactionCardDto {
     },
   })
   cvv: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @ValidateBy({
+    name: 'isCardInstallmentOption',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'number' && isCardInstallmentOption(value),
+      defaultMessage: () =>
+        `installments must be one of: ${CARD_INSTALLMENT_OPTIONS.join(', ')}`,
+    },
+  })
+  installments: number;
 }

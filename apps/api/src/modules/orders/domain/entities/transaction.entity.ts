@@ -13,6 +13,10 @@ export class Transaction {
   requestHash: string;
   amount: number;
   currency: string;
+  installments: number;
+  cardLast4: string | null;
+  cardExpMonth: number | null;
+  cardExpYear: number | null;
   createdAt: Date;
   updatedAt: Date;
   status: TransactionStatus;

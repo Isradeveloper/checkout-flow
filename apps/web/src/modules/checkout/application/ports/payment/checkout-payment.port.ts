@@ -33,7 +33,7 @@ export type CreatePendingOrderOutput = {
 
 export type PayTransactionInput = {
   transactionUid: string
-  card: Pick<CardDraft, 'number' | 'holderName' | 'expiry' | 'cvv'>
+  card: Pick<CardDraft, 'number' | 'holderName' | 'expiry' | 'cvv' | 'installments'>
   delivery: DeliveryDraft
 }
 

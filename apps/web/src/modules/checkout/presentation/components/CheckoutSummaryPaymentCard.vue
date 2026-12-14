@@ -44,12 +44,17 @@ const primaryLabel = computed(() => {
       <div class="min-w-0 flex-1 space-y-3 pt-1">
         <p class="text-lg font-semibold leading-snug text-white">{{ primaryLabel }}</p>
         <p
-          v-if="card.holderName || card.expiry"
+          v-if="card.holderName || card.expiry || card.installments"
           class="text-sm leading-relaxed text-white/80"
         >
           <span v-if="card.holderName">{{ card.holderName }}</span>
           <span v-if="card.holderName && card.expiry" class="mx-2 text-white/40">·</span>
           <span v-if="card.expiry">Exp {{ card.expiry }}</span>
+          <span
+            v-if="(card.holderName || card.expiry) && card.installments"
+            class="mx-2 text-white/40"
+          >·</span>
+          <span v-if="card.installments">{{ card.installments }}</span>
         </p>
       </div>
     </div>

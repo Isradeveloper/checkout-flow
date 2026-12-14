@@ -97,6 +97,7 @@ export class PlaceOrderAndPayUseCase {
         holderName: card.holderName,
         expiry: card.expiry,
         cvv: card.cvv,
+        installments: card.installments,
       },
       delivery,
     })

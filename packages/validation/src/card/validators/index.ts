@@ -1,11 +1,17 @@
 import valid from 'card-validator'
 import { onlyDigits } from '../../digits.js'
+import { isAcceptedCardBrand } from '../brands/index.js'
 import { CARD_CVV_ALLOWED_LENGTHS } from '../constants/index.js'
 import { parseCardExpiry } from '../parsers/index.js'
 
-/** Brand length + Luhn via Braintree `card-validator`. */
+/**
+ * Brand length + Luhn via Braintree `card-validator`,
+ * and brand must be Visa / Mastercard / American Express.
+ */
 export function isCardNumberValid(value: string): boolean {
-  return valid.number(value).isValid
+  const result = valid.number(value)
+  if (!result.isValid || !result.card) return false
+  return isAcceptedCardBrand(result.card.type)
 }
 
 export function isCvvValid(value: string): boolean {

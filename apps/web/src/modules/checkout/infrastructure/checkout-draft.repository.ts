@@ -1,5 +1,7 @@
 import {
+  DEFAULT_CARD_INSTALLMENTS,
   DEFAULT_COUNTRY_ISO_A2,
+  isCardInstallmentOption,
 } from '@checkout-flow/catalog'
 import { cardNumberLast4, detectCardBrand, type CardBrand } from '@checkout-flow/validation'
 import type {
@@ -39,6 +41,14 @@ function asNullableString(value: unknown): string | null {
   return null
 }
 
+function parseInstallments(value: unknown): number {
+  if (typeof value === 'number' && isCardInstallmentOption(value)) return value
+  if (typeof value === 'string') {
+    const parsed = Number(value)
+    if (isCardInstallmentOption(parsed)) return parsed
+  }
+  return DEFAULT_CARD_INSTALLMENTS
+}
 
 function parseDelivery(raw: Partial<DeliveryDraft> | undefined): DeliveryDraft {
   const empty = createEmptyDeliveryDraft()
@@ -80,6 +90,7 @@ function parseCard(raw: RawCard | undefined): PersistedCardDraft {
       expiry: '',
       last4: null,
       brand: null,
+      installments: DEFAULT_CARD_INSTALLMENTS,
     }
   }
 
@@ -88,6 +99,7 @@ function parseCard(raw: RawCard | undefined): PersistedCardDraft {
     expiry: asString(raw.expiry),
     last4: parseLast4(raw),
     brand: parseBrand(raw),
+    installments: parseInstallments(raw.installments),
   }
 }
 
@@ -109,6 +121,7 @@ function writeSnapshot(snapshot: CheckoutDraftSnapshot): void {
         expiry: snapshot.card.expiry,
         last4: snapshot.card.last4,
         brand: snapshot.card.brand,
+        installments: snapshot.card.installments,
       },
       step: snapshot.step,
       formStep: snapshot.formStep,

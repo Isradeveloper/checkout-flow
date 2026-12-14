@@ -10,6 +10,8 @@ export const CARD_CVV_MAX_LENGTH = 4
 export const CARD_EXPIRY_PATTERN = /^(0[1-9]|1[0-2])\/\d{2}$/
 
 export const CARD_NUMBER_MESSAGE = 'Enter a valid card number'
+export const CARD_BRAND_NOT_ACCEPTED_MESSAGE =
+  'Only Visa, Mastercard, or American Express'
 export const CARD_EXPIRY_FORMAT_MESSAGE = 'Use MM/YY'
 export const CARD_EXPIRY_EXPIRED_MESSAGE = 'Card is expired'
 export const CARD_CVV_MESSAGE = 'Enter a 3 or 4 digit CVV'

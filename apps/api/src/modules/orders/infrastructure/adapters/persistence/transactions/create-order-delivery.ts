@@ -13,6 +13,8 @@ export const createOrderDelivery = (
       lastName: delivery.lastName,
       email: delivery.email,
       phone: delivery.phone,
+      identificationTypeCode: delivery.identificationTypeCode,
+      identificationNumber: delivery.identificationNumber,
       address: delivery.address,
       city: delivery.city,
       state: delivery.state,

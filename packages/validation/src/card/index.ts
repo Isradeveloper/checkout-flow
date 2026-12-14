@@ -1,5 +1,13 @@
-export { CARD_BRANDS, detectCardBrand, type CardBrand } from './brands/index.js'
 export {
+  ACCEPTED_CARD_BRANDS,
+  CARD_BRANDS,
+  detectCardBrand,
+  isAcceptedCardBrand,
+  type AcceptedCardBrand,
+  type CardBrand,
+} from './brands/index.js'
+export {
+  CARD_BRAND_NOT_ACCEPTED_MESSAGE,
   CARD_CVV_ALLOWED_LENGTHS,
   CARD_CVV_MAX_LENGTH,
   CARD_CVV_MESSAGE,

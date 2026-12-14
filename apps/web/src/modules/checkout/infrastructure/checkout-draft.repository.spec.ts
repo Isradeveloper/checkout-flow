@@ -32,6 +32,7 @@ describe('checkoutDraftRepository', () => {
         expiry: '12/30',
         last4: '1111',
         brand: 'visa',
+        installments: 3,
       },
       step: 'form',
       formStep: 'card',
@@ -63,6 +64,7 @@ describe('checkoutDraftRepository', () => {
         expiry: '12/30',
         last4: '1111',
         brand: 'visa',
+        installments: 3,
       },
       step: 'form',
       formStep: 'card',
@@ -101,6 +103,7 @@ describe('checkoutDraftRepository', () => {
       expiry: '12/30',
       last4: '1111',
       brand: null,
+      installments: 1,
     })
 
     const scrubbed = JSON.parse(sessionStorage.getItem(STORAGE_KEY)!)
@@ -109,6 +112,7 @@ describe('checkoutDraftRepository', () => {
       expiry: '12/30',
       last4: '1111',
       brand: null,
+      installments: 1,
     })
     expect(scrubbed.card).not.toHaveProperty('number')
   })
@@ -133,6 +137,7 @@ describe('checkoutDraftRepository', () => {
         expiry: '',
         last4: null,
         brand: null,
+        installments: 1,
       },
       step: 'idle',
       formStep: 'delivery',

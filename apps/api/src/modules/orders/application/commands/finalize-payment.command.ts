@@ -5,11 +5,20 @@ export type DeliverySnapshot = {
   lastName: string;
   email: string;
   phone: string;
+  identificationTypeCode: string;
+  identificationNumber: string;
   address: string;
   city: string;
   state: string | null;
   zip: string | null;
   country: string | null;
+};
+
+export type FinalizePaymentCardSnapshot = {
+  installments: number;
+  cardLast4: string;
+  cardExpMonth: number;
+  cardExpYear: number;
 };
 
 export type FinalizePaymentCommand = {
@@ -23,4 +32,6 @@ export type FinalizePaymentCommand = {
   orderStatusCode: Extract<OrderStatusCode, 'PAID' | 'FAILED'>;
   /** Required when finalizing as PAID — creates the Delivery row. */
   delivery?: DeliverySnapshot;
+  /** Masked card metadata — never PAN/CVV. */
+  card: FinalizePaymentCardSnapshot;
 };

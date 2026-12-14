@@ -150,6 +150,10 @@ describe('CreatePendingOrderUseCase', () => {
           requestHash: 'hash-1',
           amount: 100_000 + ORDER_BASE_FEE + ORDER_DELIVERY_FEE,
           currency: 'COP',
+          installments: 1,
+          cardLast4: null,
+          cardExpMonth: null,
+          cardExpYear: null,
           createdAt: new Date('2026-01-01'),
           updatedAt: new Date('2026-01-01'),
           status: {
@@ -260,6 +264,10 @@ describe('CreatePendingOrderUseCase', () => {
           requestHash: 'hash-1',
           amount: 100_000,
           currency: 'COP',
+          installments: 1,
+          cardLast4: null,
+          cardExpMonth: null,
+          cardExpYear: null,
           createdAt: new Date('2026-01-01'),
           updatedAt: new Date('2026-01-01'),
           status: {

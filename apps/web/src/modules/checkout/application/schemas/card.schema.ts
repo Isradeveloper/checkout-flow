@@ -1,4 +1,8 @@
 import {
+  CARD_INSTALLMENT_OPTIONS,
+  isCardInstallmentOption,
+} from '@checkout-flow/catalog'
+import {
   CARD_CVV_MESSAGE,
   CARD_EXPIRY_EXPIRED_MESSAGE,
   CARD_EXPIRY_FORMAT_MESSAGE,
@@ -59,6 +63,20 @@ export function createCardDraftSchema(now: Date = new Date()) {
         'string.empty': 'CVV is required',
         'any.required': 'CVV is required',
         'card.cvv': CARD_CVV_MESSAGE,
+      }),
+    installments: Joi.number()
+      .integer()
+      .required()
+      .custom((value, helpers) => {
+        if (!isCardInstallmentOption(Number(value))) {
+          return helpers.error('card.installments')
+        }
+        return Number(value)
+      })
+      .messages({
+        'any.required': 'Installments are required',
+        'number.base': 'Installments are required',
+        'card.installments': `Installments must be one of: ${CARD_INSTALLMENT_OPTIONS.join(', ')}`,
       }),
   }).required()
 }
