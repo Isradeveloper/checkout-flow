@@ -7,13 +7,10 @@ export const toPayTransactionCommand = (
   dto: PayTransactionDto,
 ): PayTransactionCommand => ({
   transactionUid,
-  card: {
-    number: dto.card.number,
-    holderName: dto.card.holderName,
-    expiry: dto.card.expiry,
-    cvv: dto.card.cvv,
-    installments: dto.card.installments,
-  },
+  cardToken: dto.cardToken,
+  installments: dto.installments,
+  acceptanceToken: dto.acceptanceToken,
+  acceptPersonalAuth: dto.acceptPersonalAuth,
   delivery: {
     firstName: dto.delivery.firstName,
     lastName: dto.delivery.lastName,
@@ -29,7 +26,9 @@ export const toPayTransactionCommand = (
   },
 });
 
-export const toPayTransactionResponse = (result: PayTransactionResponse) => {
+export const toPayTransactionResponse = (
+  result: PayTransactionResponse,
+) => {
   const { order, transaction } = result;
 
   return {

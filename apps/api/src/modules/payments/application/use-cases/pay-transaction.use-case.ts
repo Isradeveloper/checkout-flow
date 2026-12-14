@@ -8,7 +8,10 @@ import type { OrderError } from '../../../orders/domain/errors/index.js';
 import type { PayTransactionResponse } from '../../../orders/domain/responses/index.js';
 import type { PaymentError } from '../../domain/errors/index.js';
 import type { PayTransactionCommand } from '../commands/index.js';
-import { mapChargeToFinalize, parsePayCard } from '../helpers/index.js';
+import {
+  mapChargeToFinalize,
+  parsePayToken,
+} from '../helpers/index.js';
 import {
   PAYMENT_GATEWAY_PORT,
   PaymentGatewayPort,
@@ -37,27 +40,21 @@ export class PayTransactionUseCase {
 
         const { order, transaction } = claim.payable;
 
-        const parsedCard = parsePayCard(command.card);
-        if (parsedCard.isErr()) {
+        const parsedToken = parsePayToken(command);
+        if (parsedToken.isErr()) {
           return this.orderRepository
             .releasePaymentAttempt(transaction.id)
-            .andThen(() => errAsync(parsedCard.error));
+            .andThen(() => errAsync(parsedToken.error));
         }
 
-        const {
-          chargeCard,
-          installments,
-          cardLast4,
-          cardExpMonth,
-          cardExpYear,
-        } = parsedCard.value;
+        const { charge: chargeInput, card } = parsedToken.value;
 
         return this.paymentGateway
           .charge({
             reference: transaction.uid,
             amount: transaction.amount,
             currency: transaction.currency,
-            card: chargeCard,
+            ...chargeInput,
           })
           .orElse((gatewayError) =>
             this.orderRepository
@@ -71,12 +68,7 @@ export class PayTransactionUseCase {
                 orderId: order.id,
                 charge,
                 delivery: command.delivery,
-                card: {
-                  installments,
-                  cardLast4,
-                  cardExpMonth,
-                  cardExpYear,
-                },
+                card,
               }),
             ),
           );
