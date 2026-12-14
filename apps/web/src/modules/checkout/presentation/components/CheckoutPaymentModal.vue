@@ -29,6 +29,9 @@ const formStep = computed(() => store.state.checkout.formStep as CheckoutFormSte
 
 const canAdvance = computed(() => store.getters['checkout/canAdvanceFormStep'] as boolean)
 const canContinue = computed(() => store.getters['checkout/canContinue'] as boolean)
+const isTokenizingCard = computed(() => store.state.checkout.isTokenizingCard as boolean)
+
+const finishLabel = computed(() => (isTokenizingCard.value ? 'Validating card…' : 'Continue'))
 
 const description = computed(() =>
   formStep.value === 'delivery'
@@ -74,8 +77,8 @@ function finish() {
         :step="formStep"
         :steps="FORM_STEPS"
         :can-advance="canAdvance"
-        :can-finish="canContinue"
-        finish-label="Continue"
+        :can-finish="canContinue && !isTokenizingCard"
+        :finish-label="finishLabel"
         cancel-label="Close"
         @next="goNext"
         @back="goBack"

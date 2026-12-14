@@ -33,7 +33,11 @@ export function createCardDraftSchema(now: Date = new Date()) {
         'any.required': 'Card number is required',
         'card.number': CARD_NUMBER_MESSAGE,
       }),
-    holderName: requiredText('Cardholder name'),
+    holderName: requiredText('Cardholder name')
+      .min(5)
+      .messages({
+        'string.min': 'Cardholder name must be at least 5 characters',
+      }),
     expiry: Joi.string()
       .trim()
       .required()

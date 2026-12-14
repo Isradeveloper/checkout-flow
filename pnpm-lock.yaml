@@ -318,6 +318,9 @@ importers:
       joi:
         specifier: 18.3.2
         version: 18.3.2
+      jose:
+        specifier: 6.3.1
+        version: 6.3.1
       neverthrow:
         specifier: 8.2.0
         version: 8.2.0

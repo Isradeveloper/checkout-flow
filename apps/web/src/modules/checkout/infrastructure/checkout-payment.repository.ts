@@ -135,13 +135,10 @@ export const checkoutPaymentRepository: CheckoutPaymentPort = {
     return ResultAsync.fromPromise(
       api
         .post<PayTransactionResponseDto>(`/transactions/${input.transactionUid}/pay`, {
-          card: {
-            number: input.card.number,
-            holderName: input.card.holderName,
-            expiry: input.card.expiry,
-            cvv: input.card.cvv,
-            installments: input.card.installments,
-          },
+          cardToken: input.cardToken.id,
+          installments: input.installments,
+          acceptanceToken: input.acceptance.acceptanceToken,
+          acceptPersonalAuth: input.acceptance.acceptPersonalAuth,
           delivery: {
             firstName: input.delivery.firstName,
             lastName: input.delivery.lastName,
