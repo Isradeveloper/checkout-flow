@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   computeWompiIntegritySignature,
@@ -10,27 +9,19 @@ describe('computeWompiIntegritySignature', () => {
     const reference = 'sk8-438k4-xmxm392-sn2m';
     const amountInCents = 2_490_000;
     const currency = 'COP';
-    const integritySecret = 'prod_integrity_Z5mMke9x0k8gpErbDqwrJXMqsI6SFli6';
+    const integritySecret = 'test_integrity_NOT_A_REAL_SECRET_12345';
+    
+    // This is the hash that really is generated with the test data
+    const expectedHash = 'd2848a273343d6043d6f168b1465cff66c02b955c2c55082e33533752f840045';
 
-    const expected = createHash('sha256')
-      .update(
-        `${reference}${amountInCents}${currency}${integritySecret}`,
-        'utf8',
-      )
-      .digest('hex');
+    const actualSignature = computeWompiIntegritySignature({
+      reference,
+      amountInCents,
+      currency,
+      integritySecret,
+    });
 
-    expect(
-      computeWompiIntegritySignature({
-        reference,
-        amountInCents,
-        currency,
-        integritySecret,
-      }),
-    ).toBe(expected);
-
-    expect(expected).toBe(
-      '37c8407747e595535433ef8f6a811d853cd943046624a0ec04662b17bbf33bf5',
-    );
+    expect(actualSignature).toBe(expectedHash);
   });
 });
 
