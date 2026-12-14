@@ -26,6 +26,7 @@ export type CreatePendingOrderOutput = {
 export type PayTransactionInput = {
   transactionUid: string
   card: Pick<CardDraft, 'number' | 'holderName' | 'expiry' | 'cvv'>
+  delivery: DeliveryDraft
 }
 
 export interface CheckoutPaymentPort {

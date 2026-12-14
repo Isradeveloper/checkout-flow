@@ -13,6 +13,17 @@ export const toPayTransactionCommand = (
     expiry: dto.card.expiry,
     cvv: dto.card.cvv,
   },
+  delivery: {
+    firstName: dto.delivery.firstName,
+    lastName: dto.delivery.lastName,
+    email: dto.delivery.email,
+    phone: dto.delivery.phone,
+    address: dto.delivery.address,
+    city: dto.delivery.city,
+    state: dto.delivery.state ?? null,
+    zip: dto.delivery.zip ?? null,
+    country: dto.delivery.country ?? null,
+  },
 });
 
 export const toPayTransactionResponse = (result: PayTransactionResponse) => {

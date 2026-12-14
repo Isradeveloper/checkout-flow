@@ -96,6 +96,18 @@ const validCard = {
   cvv: '123',
 };
 
+const validDelivery = {
+  firstName: 'Ana',
+  lastName: 'Perez',
+  email: 'ana@example.com',
+  phone: '+57 300 123 4567',
+  address: 'Calle 1 #2-3',
+  city: 'Bogota',
+  state: 'Cundinamarca',
+  zip: '110111',
+  country: 'CO',
+};
+
 describe('PayTransactionUseCase', () => {
   let orderRepository: FakeOrderRepository;
   let paymentGateway: FakePaymentGateway;
@@ -143,6 +155,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
       card: validCard,
+      delivery: validDelivery,
     });
 
     expect(result.isOk()).toBe(true);
@@ -162,6 +175,7 @@ describe('PayTransactionUseCase', () => {
       providerRef: 'stub_ref',
       transactionStatusCode: TransactionStatusCode.APPROVED,
       orderStatusCode: OrderStatusCode.PAID,
+      delivery: validDelivery,
     });
   });
 
@@ -200,6 +214,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
       card: { ...validCard, number: STUB_DECLINED_CARD },
+      delivery: validDelivery,
     });
 
     expect(result.isOk()).toBe(true);
@@ -208,12 +223,13 @@ describe('PayTransactionUseCase', () => {
         TransactionStatusCode.DECLINED,
       );
     }
-    expect(orderRepository.finalizePayment).toHaveBeenCalledWith(
-      expect.objectContaining({
-        transactionStatusCode: TransactionStatusCode.DECLINED,
-        orderStatusCode: OrderStatusCode.FAILED,
-      }),
-    );
+    expect(orderRepository.finalizePayment).toHaveBeenCalledWith({
+      transactionId: processingTransaction.id,
+      orderId: pendingOrder.id,
+      providerRef: 'stub_declined',
+      transactionStatusCode: TransactionStatusCode.DECLINED,
+      orderStatusCode: OrderStatusCode.FAILED,
+    });
   });
 
   it('replays without charging when claim returns a terminal outcome', async () => {
@@ -238,6 +254,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: approved.uid,
       card: validCard,
+      delivery: validDelivery,
     });
 
     expect(result.isOk()).toBe(true);
@@ -256,6 +273,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
       card: validCard,
+      delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
@@ -275,6 +293,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
       card: { ...validCard, number: '1234', cvv: '1' },
+      delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
@@ -295,6 +314,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
       card: validCard,
+      delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
@@ -321,6 +341,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
       card: validCard,
+      delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
@@ -354,6 +375,7 @@ describe('PayTransactionUseCase', () => {
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
       card: validCard,
+      delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
