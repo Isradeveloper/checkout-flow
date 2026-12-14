@@ -204,4 +204,109 @@ describe('WompiPaymentGateway', () => {
     }
     expect(http.get).toHaveBeenCalledWith('/transactions/existing-id');
   });
+
+  it('rejects non-COP currency as validation error', async () => {
+    const http: WompiHttpClient = { post: vi.fn(), get: vi.fn() };
+    const gateway = createWompiPaymentGateway(credentials, http);
+
+    const result = await gateway.charge({ ...baseCommand, currency: 'USD' });
+
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error.code).toBe(PaymentErrorCode.INPUT_VALIDATION_FAILED);
+    }
+    expect(http.post).not.toHaveBeenCalled();
+  });
+
+  it('rejects negative amounts as validation error', async () => {
+    const http: WompiHttpClient = { post: vi.fn(), get: vi.fn() };
+    const gateway = createWompiPaymentGateway(credentials, http);
+
+    const result = await gateway.charge({ ...baseCommand, amount: -5 });
+
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error.code).toBe(PaymentErrorCode.INPUT_VALIDATION_FAILED);
+    }
+  });
+
+  it('maps unexpected thrown errors to generic gateway failure', async () => {
+    const http: WompiHttpClient = {
+      post: () => Promise.reject(new Error('socket boom')),
+      get: vi.fn(),
+    };
+    const gateway = createWompiPaymentGateway(credentials, http);
+
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error.code).toBe(PaymentErrorCode.PAYMENT_GATEWAY_FAILED);
+    }
+  });
+
+  it('fails generically when create response has no transaction id', async () => {
+    const http: WompiHttpClient = {
+      post: vi.fn().mockResolvedValue({ data: { status: 'PENDING' } }),
+      get: vi.fn(),
+    };
+    const gateway = createWompiPaymentGateway(credentials, http);
+
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error.code).toBe(PaymentErrorCode.PAYMENT_GATEWAY_FAILED);
+    }
+  });
+
+  it('does not reconcile when existingProviderRef is blank', async () => {
+    const http: WompiHttpClient = {
+      post: () => Promise.reject(new WompiRequestError(422)),
+      get: vi.fn(),
+    };
+    const gateway = createWompiPaymentGateway(credentials, http);
+
+    const result = await gateway.charge({
+      ...baseCommand,
+      existingProviderRef: '   ',
+    });
+
+    expect(result.isErr()).toBe(true);
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it('uses default messages when status_message is missing', async () => {
+    const http: WompiHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: { id: 'ok-id', status: 'APPROVED' },
+      }),
+      get: vi.fn(),
+    };
+    const gateway = createWompiPaymentGateway(credentials, http);
+
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.message).toBe('Payment approved');
+    }
+  });
+
+  it('uses default declined message when terminal DECLINED has no message', async () => {
+    const http: WompiHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: { id: 'no-id', status: 'DECLINED', status_message: '   ' },
+      }),
+      get: vi.fn(),
+    };
+    const gateway = createWompiPaymentGateway(credentials, http);
+
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.message).toBe('Payment declined');
+    }
+  });
 });
