@@ -37,7 +37,6 @@ async function fetchTokenizationKey(publicKey: string): Promise<string> {
 
   cachedTokenizationKey = pem
 
-  console.log(data)
   return pem
 }
 
