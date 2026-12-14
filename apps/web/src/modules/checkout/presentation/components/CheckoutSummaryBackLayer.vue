@@ -17,6 +17,9 @@ const store = useStore()
 const cart = computed(() => store.state.cart.cart as Cart)
 const totals = computed(() => store.getters['checkout/summaryTotals'] as CheckoutTotals)
 const canPay = computed(() => store.getters['checkout/canContinue'] as boolean)
+const isSubmittingOrder = computed(
+  () => store.state.checkout.isSubmittingOrder as boolean,
+)
 const delivery = computed(() => store.state.checkout.draft.delivery as DeliveryDraft)
 const card = computed(() => store.state.checkout.draft.card as CardDraft)
 const cardLast4 = computed(() => store.state.checkout.cardLast4 as string | null)
@@ -66,6 +69,7 @@ function requestPay() {
       :totals="totals"
       :can-pay="canPay"
       :pay-disabled="cart.items.length === 0 || !canPay"
+      :is-submitting="isSubmittingOrder"
       @pay="requestPay"
     />
   </section>

@@ -1,6 +1,8 @@
 import type { Result } from 'neverthrow'
 import type { Commit, Module } from 'vuex'
 import { toast } from 'vue-sonner'
+import router from '@/app/router'
+import { clearCart } from '@/modules/cart/usecases'
 import type { Cart } from '@/modules/cart/domain/cart'
 import type { CardBrand } from '@checkout-flow/validation'
 import {
@@ -16,15 +18,21 @@ import {
   type CheckoutFormStep,
   type CheckoutStep,
 } from './domain/checkout-draft'
+import type { CheckoutResult } from './domain/checkout-result'
 import {
   createEmptyDeliveryDraft,
   type DeliveryDraft,
   type DeliveryFieldErrors,
 } from './domain/delivery'
+import {
+  CheckoutErrorCode,
+  type CheckoutOrderConflictIssue,
+} from './domain/errors/checkout.errors'
 import { calculateCheckoutTotals } from '@checkout-flow/catalog'
 import {
   clearCheckoutDraft,
   getCheckoutDraft,
+  placeOrderAndPay,
   saveCheckoutDraft,
   validateCardDraft,
   validateDeliveryDraft,
@@ -50,6 +58,13 @@ export type CheckoutState = {
   cardErrors: CardFieldErrors
   isDeliveryValid: boolean
   isCardValid: boolean
+  result: CheckoutResult | null
+  /** Cart/price/stock conflict from POST /orders — not a payment result. */
+  orderConflictIssues: CheckoutOrderConflictIssue[] | null
+  /** True while creating the pending order (before payment modal). */
+  isSubmittingOrder: boolean
+  /** Stable key for POST /orders across pay retries in the same summary session. */
+  paymentIdempotencyKey: string | null
 }
 
 type DraftValidationCommits<TDraft> = {
@@ -93,7 +108,17 @@ function emptyState(): CheckoutState {
     cardErrors: {},
     isDeliveryValid: false,
     isCardValid: false,
+    result: null,
+    orderConflictIssues: null,
+    isSubmittingOrder: false,
+    paymentIdempotencyKey: null,
   }
+}
+
+function restoreStep(step: CheckoutStep): CheckoutStep {
+  // Never revive mid-payment UI from sessionStorage.
+  if (step === 'processing' || step === 'result') return 'summary'
+  return step
 }
 
 function createInitialState(): CheckoutState {
@@ -105,11 +130,12 @@ function createInitialState(): CheckoutState {
 
   const deliveryResult = validateDeliveryDraft.execute(delivery)
   const cardResult = validateCardDraft.execute(card)
+  const step = restoreStep(snapshot.step)
 
   return {
-    step: snapshot.step,
+    step,
     formStep: snapshot.formStep,
-    isModalOpen: snapshot.isModalOpen,
+    isModalOpen: step === 'form' ? snapshot.isModalOpen : false,
     draft: { delivery, card },
     cardLast4: snapshot.card.last4,
     cardBrand: snapshot.card.brand,
@@ -117,6 +143,10 @@ function createInitialState(): CheckoutState {
     cardErrors: cardResult.isErr() ? cardResult.error.fieldErrors : {},
     isDeliveryValid: deliveryResult.isOk(),
     isCardValid: cardResult.isOk(),
+    result: null,
+    orderConflictIssues: null,
+    isSubmittingOrder: false,
+    paymentIdempotencyKey: null,
   }
 }
 
@@ -186,6 +216,18 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
     setCardValid(state, isCardValid: boolean) {
       state.isCardValid = isCardValid
     },
+    setResult(state, result: CheckoutResult | null) {
+      state.result = result
+    },
+    setOrderConflictIssues(state, issues: CheckoutOrderConflictIssue[] | null) {
+      state.orderConflictIssues = issues
+    },
+    setSubmittingOrder(state, isSubmittingOrder: boolean) {
+      state.isSubmittingOrder = isSubmittingOrder
+    },
+    setPaymentIdempotencyKey(state, paymentIdempotencyKey: string | null) {
+      state.paymentIdempotencyKey = paymentIdempotencyKey
+    },
   },
 
   actions: {
@@ -208,6 +250,9 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
 
       commit('setModalOpen', false)
       commit('setStep', 'summary')
+      if (!state.paymentIdempotencyKey) {
+        commit('setPaymentIdempotencyKey', crypto.randomUUID())
+      }
       persistState(state)
       dispatch('cart/open', undefined, { root: true })
     },
@@ -223,8 +268,145 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       dispatch('leaveSummary')
       dispatch('cart/open', undefined, { root: true })
     },
-    requestPay() {
-      toast.message('Payment coming soon')
+    dismissOrderConflict({ commit }) {
+      commit('setOrderConflictIssues', null)
+    },
+    reviewBagAfterConflict({ commit, dispatch }) {
+      commit('setOrderConflictIssues', null)
+      dispatch('backToBag')
+    },
+    async requestPay({ commit, state, getters, dispatch, rootState }) {
+      if (
+        state.isSubmittingOrder ||
+        state.step === 'processing' ||
+        !getters.canContinue ||
+        state.draft.card.number.trim() === ''
+      ) {
+        if (!getters.canContinue || state.draft.card.number.trim() === '') {
+          toast.error('Enter a valid card before paying')
+        }
+        return
+      }
+
+      const idempotencyKey = state.paymentIdempotencyKey ?? crypto.randomUUID()
+      if (!state.paymentIdempotencyKey) {
+        commit('setPaymentIdempotencyKey', idempotencyKey)
+      }
+
+      const cardSnapshot = { ...state.draft.card }
+      const payInput = {
+        idempotencyKey,
+        cart: rootState.cart.cart,
+        delivery: state.draft.delivery,
+        card: cardSnapshot,
+      }
+
+      commit('setResult', null)
+      commit('setOrderConflictIssues', null)
+      commit('setModalOpen', false)
+      commit('setSubmittingOrder', true)
+
+      const pending = await placeOrderAndPay.createPending(payInput)
+      commit('setSubmittingOrder', false)
+
+      if (pending.isErr()) {
+        const error = pending.error
+        if (error.code === CheckoutErrorCode.ORDER_CONFLICT) {
+          commit(
+            'setOrderConflictIssues',
+            error.issues.length > 0
+              ? error.issues
+              : [{ code: 'ORDER_CONFLICT', message: error.message }],
+          )
+          commit('setStep', 'summary')
+          persistState(state)
+          return
+        }
+
+        toast.error(error.message)
+        commit('setStep', 'summary')
+        persistState(state)
+        return
+      }
+
+      // Only now open the payment modal — order exists and charge is in flight.
+      commit('setStep', 'processing')
+
+      const result = await placeOrderAndPay.pay({
+        transactionUid: pending.value.transactionUid,
+        card: cardSnapshot,
+      })
+
+      if (result.isErr()) {
+        toast.error(result.error.message)
+        commit('setResult', null)
+        commit('setPaymentIdempotencyKey', crypto.randomUUID())
+        commit('setStep', 'summary')
+        persistState(state)
+        return
+      }
+
+      commit('setResult', result.value)
+
+      if (result.value.status === 'APPROVED') {
+        // Clear sensitive card data only after a successful charge.
+        const sanitizedCard: CardDraft = {
+          ...cardSnapshot,
+          number: '',
+          cvv: '',
+        }
+        commit('setCardDraft', sanitizedCard)
+        applyDraftValidation(commit, validateCardDraft.execute(sanitizedCard), {
+          draft: 'setCardDraft',
+          errors: 'setCardErrors',
+          valid: 'setCardValid',
+          fallbackDraft: sanitizedCard,
+        })
+        commit('setPaymentIdempotencyKey', null)
+        commit('setStep', 'result')
+        dispatch('cart/close', undefined, { root: true })
+      } else {
+        // Decline/error: keep summary + card so the user can retry.
+        commit('setPaymentIdempotencyKey', crypto.randomUUID())
+        commit('setStep', 'result')
+      }
+
+      persistState(state)
+    },
+    retryAfterDecline({ commit, state, dispatch }) {
+      if (state.result?.status === 'APPROVED') return
+      commit('setResult', null)
+      commit('setStep', 'summary')
+      commit('setModalOpen', false)
+      persistState(state)
+      dispatch('cart/open', undefined, { root: true })
+    },
+    dismissResult({ dispatch }) {
+      dispatch('backToShop')
+    },
+    async backToShop({ commit, state, dispatch }) {
+      const approved = state.result?.status === 'APPROVED'
+
+      if (approved) {
+        clearCart.execute().match(
+          (cart) => {
+            commit('cart/setCart', cart, { root: true })
+          },
+          (error) => {
+            toast.error(error.message)
+          },
+        )
+        clearCheckoutDraft.execute()
+        commit('reset')
+      } else {
+        commit('setResult', null)
+        commit('setModalOpen', false)
+        commit('setStep', 'idle')
+        persistState(state)
+      }
+
+      dispatch('cart/close', undefined, { root: true })
+      await router.push({ name: 'store' })
     },
     closeModal({ commit, state }) {
       commit('setModalOpen', false)

@@ -6,6 +6,7 @@ defineProps<{
   totals: CheckoutTotals
   canPay: boolean
   payDisabled: boolean
+  isSubmitting?: boolean
 }>()
 
 defineEmits<{
@@ -45,11 +46,16 @@ defineEmits<{
       </div>
       <button
         type="button"
-        class="rounded-xl bg-primary px-8 py-3.5 text-base font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-        :disabled="payDisabled"
+        class="inline-flex min-w-40 items-center justify-center gap-2 rounded-xl bg-primary px-8 py-3.5 text-base font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+        :disabled="payDisabled || isSubmitting"
         @click="$emit('pay')"
       >
-        Pay
+        <span
+          v-if="isSubmitting"
+          class="size-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground"
+          aria-hidden="true"
+        />
+        {{ isSubmitting ? 'Preparing…' : 'Pay' }}
       </button>
     </div>
   </div>

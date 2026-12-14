@@ -30,6 +30,12 @@
     @apply bg-background text-foreground;
     @apply font-sans;
   }
+
+  /* Cart backdrop lock — class-based so Dialog body-scroll restore cannot stick. */
+  html.cart-scroll-lock,
+  html.cart-scroll-lock body {
+    overflow: hidden;
+  }
 }
 
 @layer utilities {

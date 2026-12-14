@@ -160,7 +160,7 @@ describe('CreatePendingOrderUseCase', () => {
           },
           paymentProvider: {
             id: 1,
-            code: 'WOMPI',
+            code: 'FAKE',
             name: 'Wompi',
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
@@ -268,7 +268,7 @@ describe('CreatePendingOrderUseCase', () => {
           },
           paymentProvider: {
             id: 1,
-            code: 'WOMPI',
+            code: 'FAKE',
             name: 'Wompi',
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),

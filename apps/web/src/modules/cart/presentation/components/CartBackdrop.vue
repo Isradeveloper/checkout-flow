@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useStore } from 'vuex'
+import { TransactionStatusCode } from '@checkout-flow/catalog'
+import type { CheckoutResult } from '@/modules/checkout/domain/checkout-result'
 import type { CheckoutStep } from '@/modules/checkout/domain/checkout-draft'
 import CheckoutSummaryBackLayer from '@/modules/checkout/presentation/components/CheckoutSummaryBackLayer.vue'
 import CartBackLayer from './CartBackLayer.vue'
@@ -9,7 +11,18 @@ const store = useStore()
 const isCartOpen = computed(() => store.state.cart.isOpen as boolean)
 const isCheckoutModalOpen = computed(() => store.state.checkout.isModalOpen as boolean)
 const checkoutStep = computed(() => store.state.checkout.step as CheckoutStep)
-const showSummary = computed(() => checkoutStep.value === 'summary')
+const checkoutResult = computed(
+  () => store.state.checkout.result as CheckoutResult | null,
+)
+/** Summary stays visible while paying and after a failed attempt; only success closes it. */
+const showSummary = computed(() => {
+  const step = checkoutStep.value
+  if (step === 'summary' || step === 'processing') return true
+  if (step === 'result' && checkoutResult.value?.status !== TransactionStatusCode.APPROVED)
+    return true
+
+  return false
+})
 
 function closeCart() {
   if (showSummary.value) {
@@ -24,10 +37,23 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-watch(isCartOpen, (open) => {
-  document.body.style.overflow = open ? 'hidden' : ''
-  if (open) window.scrollTo({ top: 0, behavior: 'smooth' })
-})
+/**
+ * Lock via a class, not `body.style.overflow`.
+ * reka-ui Dialog snapshots/restores inline overflow; writing it here left scroll
+ * stuck after "Back to shop" (dialog restored the cart's previous `hidden`).
+ */
+function syncCartScrollLock(locked: boolean) {
+  document.documentElement.classList.toggle('cart-scroll-lock', locked)
+}
+
+watch(
+  isCartOpen,
+  (open) => {
+    syncCartScrollLock(open)
+    if (open) window.scrollTo({ top: 0, behavior: 'smooth' })
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
@@ -38,7 +64,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
-  document.body.style.overflow = ''
+  syncCartScrollLock(false)
 })
 </script>
 

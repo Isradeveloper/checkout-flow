@@ -4,7 +4,7 @@ import {
 } from '@checkout-flow/catalog';
 import type { TransactionClient } from '../../../../../common/domain/types/index.js';
 import type { PrismaService } from '../../../../../../prisma/prisma.service.js';
-import { releaseProductStockReservation } from '../../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
+import { releaseOrderItemReservations } from './release-order-item-reservations.js';
 
 export const PENDING_RESERVATION_TTL_MS = 30 * 60 * 1000;
 
@@ -73,16 +73,7 @@ export const releaseExpiredPendingReservations = async (
       continue;
     }
 
-    for (const item of order.items) {
-      const released = await releaseProductStockReservation(
-        client,
-        item.productId,
-        item.quantity,
-      );
-      if (released.count !== 1) {
-        throw new Error('Failed to release expired stock reservation');
-      }
-    }
+    await releaseOrderItemReservations(client, order.items);
 
     for (const pendingTransaction of pendingTransactions) {
       await client.transaction.update({
