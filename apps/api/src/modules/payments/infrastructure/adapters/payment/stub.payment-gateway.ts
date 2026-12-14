@@ -1,9 +1,8 @@
 import {
-  STUB_APPROVED_CARD,
-  STUB_DECLINED_CARD,
+  STUB_APPROVED_CARD_TOKEN,
+  STUB_DECLINED_CARD_TOKEN,
   TransactionStatusCode,
 } from '@checkout-flow/catalog';
-import { onlyDigits } from '@checkout-flow/validation';
 import { Injectable } from '@nestjs/common';
 import { okAsync, type ResultAsync } from 'neverthrow';
 import { randomUUID } from 'node:crypto';
@@ -19,10 +18,9 @@ export class StubPaymentGateway extends PaymentGatewayPort {
   charge(
     command: ChargePaymentCommand,
   ): ResultAsync<PaymentChargeResult, PaymentError> {
-    const pan = onlyDigits(command.card.number);
     const providerRef = `stub_${randomUUID()}`;
 
-    if (pan === STUB_APPROVED_CARD) {
+    if (command.cardToken === STUB_APPROVED_CARD_TOKEN) {
       return okAsync({
         status: TransactionStatusCode.APPROVED,
         providerRef,
@@ -30,7 +28,7 @@ export class StubPaymentGateway extends PaymentGatewayPort {
       });
     }
 
-    if (pan === STUB_DECLINED_CARD) {
+    if (command.cardToken === STUB_DECLINED_CARD_TOKEN) {
       return okAsync({
         status: TransactionStatusCode.DECLINED,
         providerRef,
@@ -41,7 +39,7 @@ export class StubPaymentGateway extends PaymentGatewayPort {
     return okAsync({
       status: TransactionStatusCode.DECLINED,
       providerRef,
-      message: 'Payment declined (stub: unknown test card)',
+      message: 'Payment declined (stub: unknown test token)',
     });
   }
 }

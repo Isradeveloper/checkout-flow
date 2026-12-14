@@ -1,8 +1,8 @@
 import {
   OrderStatusCode,
   TransactionStatusCode,
-  STUB_APPROVED_CARD,
-  STUB_DECLINED_CARD,
+  STUB_APPROVED_CARD_TOKEN,
+  STUB_DECLINED_CARD_TOKEN,
 } from '@checkout-flow/catalog';
 import { errAsync, okAsync } from 'neverthrow';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,19 +93,18 @@ const processingTransaction: Transaction = {
   },
 };
 
-const validCard = {
-  number: STUB_APPROVED_CARD,
-  holderName: 'Ana Perez',
-  expiry: '12/30',
-  cvv: '123',
+const validPayment = {
+  cardToken: STUB_APPROVED_CARD_TOKEN,
   installments: 1,
+  acceptanceToken: 'acceptance-token',
+  acceptPersonalAuth: 'personal-auth-token',
 };
 
 const expectedCardMeta = {
   installments: 1,
-  cardLast4: '4242',
-  cardExpMonth: 12,
-  cardExpYear: 2030,
+  cardLast4: null,
+  cardExpMonth: null,
+  cardExpYear: null,
 };
 
 const validDelivery = {
@@ -130,15 +129,23 @@ describe('PayTransactionUseCase', () => {
   beforeEach(() => {
     orderRepository = new FakeOrderRepository();
     paymentGateway = new FakePaymentGateway();
-    useCase = new PayTransactionUseCase(orderRepository, paymentGateway);
-    orderRepository.releasePaymentAttempt.mockReturnValue(okAsync(undefined));
+    useCase = new PayTransactionUseCase(
+      orderRepository,
+      paymentGateway,
+    );
+    orderRepository.releasePaymentAttempt.mockReturnValue(
+      okAsync(undefined),
+    );
   });
 
   it('claims before charge and finalizes an approved payment', async () => {
     orderRepository.claimPaymentAttempt.mockReturnValue(
       okAsync({
         outcome: 'claimed',
-        payable: { order: pendingOrder, transaction: processingTransaction },
+        payable: {
+          order: pendingOrder,
+          transaction: processingTransaction,
+        },
       }),
     );
     paymentGateway.charge.mockReturnValue(
@@ -152,7 +159,10 @@ describe('PayTransactionUseCase', () => {
       okAsync({
         order: {
           ...pendingOrder,
-          status: { ...pendingOrder.status, code: OrderStatusCode.PAID },
+          status: {
+            ...pendingOrder.status,
+            code: OrderStatusCode.PAID,
+          },
         },
         transaction: {
           ...processingTransaction,
@@ -168,7 +178,7 @@ describe('PayTransactionUseCase', () => {
 
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
-      card: validCard,
+      ...validPayment,
       delivery: validDelivery,
     });
 
@@ -183,6 +193,16 @@ describe('PayTransactionUseCase', () => {
       processingTransaction.uid,
     );
     expect(paymentGateway.charge).toHaveBeenCalledOnce();
+    expect(paymentGateway.charge).toHaveBeenCalledWith({
+      reference: processingTransaction.uid,
+      amount: processingTransaction.amount,
+      currency: processingTransaction.currency,
+      cardToken: STUB_APPROVED_CARD_TOKEN,
+      installments: 1,
+      acceptanceToken: 'acceptance-token',
+      acceptPersonalAuth: 'personal-auth-token',
+      customerEmail: validDelivery.email,
+    });
     expect(orderRepository.finalizePayment).toHaveBeenCalledWith({
       transactionId: processingTransaction.id,
       orderId: pendingOrder.id,
@@ -198,7 +218,10 @@ describe('PayTransactionUseCase', () => {
     orderRepository.claimPaymentAttempt.mockReturnValue(
       okAsync({
         outcome: 'claimed',
-        payable: { order: pendingOrder, transaction: processingTransaction },
+        payable: {
+          order: pendingOrder,
+          transaction: processingTransaction,
+        },
       }),
     );
     paymentGateway.charge.mockReturnValue(
@@ -212,7 +235,10 @@ describe('PayTransactionUseCase', () => {
       okAsync({
         order: {
           ...pendingOrder,
-          status: { ...pendingOrder.status, code: OrderStatusCode.FAILED },
+          status: {
+            ...pendingOrder.status,
+            code: OrderStatusCode.FAILED,
+          },
         },
         transaction: {
           ...processingTransaction,
@@ -228,7 +254,8 @@ describe('PayTransactionUseCase', () => {
 
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
-      card: { ...validCard, number: STUB_DECLINED_CARD },
+      ...validPayment,
+      cardToken: STUB_DECLINED_CARD_TOKEN,
       delivery: validDelivery,
     });
 
@@ -244,10 +271,7 @@ describe('PayTransactionUseCase', () => {
       providerRef: 'stub_declined',
       transactionStatusCode: TransactionStatusCode.DECLINED,
       orderStatusCode: OrderStatusCode.FAILED,
-      card: {
-        ...expectedCardMeta,
-        cardLast4: '0002',
-      },
+      card: expectedCardMeta,
     });
   });
 
@@ -272,7 +296,7 @@ describe('PayTransactionUseCase', () => {
 
     const result = await useCase.execute({
       transactionUid: approved.uid,
-      card: validCard,
+      ...validPayment,
       delivery: validDelivery,
     });
 
@@ -291,27 +315,33 @@ describe('PayTransactionUseCase', () => {
 
     const result = await useCase.execute({
       transactionUid: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-      card: validCard,
+      ...validPayment,
       delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
-      expect(result.error.code).toBe(OrderErrorCode.TRANSACTION_NOT_FOUND);
+      expect(result.error.code).toBe(
+        OrderErrorCode.TRANSACTION_NOT_FOUND,
+      );
     }
   });
 
-  it('rejects invalid card details and releases the claim', async () => {
+  it('rejects an invalid card token and releases the claim', async () => {
     orderRepository.claimPaymentAttempt.mockReturnValue(
       okAsync({
         outcome: 'claimed',
-        payable: { order: pendingOrder, transaction: processingTransaction },
+        payable: {
+          order: pendingOrder,
+          transaction: processingTransaction,
+        },
       }),
     );
 
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
-      card: { ...validCard, number: '1234', cvv: '1' },
+      ...validPayment,
+      cardToken: 'not-a-token',
       delivery: validDelivery,
     });
 
@@ -320,9 +350,9 @@ describe('PayTransactionUseCase', () => {
       expect(result.error.code).toBe(PaymentErrorCode.CARD_INVALID);
     }
     expect(paymentGateway.charge).not.toHaveBeenCalled();
-    expect(orderRepository.releasePaymentAttempt).toHaveBeenCalledWith(
-      processingTransaction.id,
-    );
+    expect(
+      orderRepository.releasePaymentAttempt,
+    ).toHaveBeenCalledWith(processingTransaction.id);
   });
 
   it('rejects when claim finds the transaction not payable', async () => {
@@ -332,13 +362,15 @@ describe('PayTransactionUseCase', () => {
 
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
-      card: validCard,
+      ...validPayment,
       delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
-      expect(result.error.code).toBe(OrderErrorCode.TRANSACTION_NOT_PAYABLE);
+      expect(result.error.code).toBe(
+        OrderErrorCode.TRANSACTION_NOT_PAYABLE,
+      );
     }
     expect(paymentGateway.charge).not.toHaveBeenCalled();
   });
@@ -347,7 +379,10 @@ describe('PayTransactionUseCase', () => {
     orderRepository.claimPaymentAttempt.mockReturnValue(
       okAsync({
         outcome: 'claimed',
-        payable: { order: pendingOrder, transaction: processingTransaction },
+        payable: {
+          order: pendingOrder,
+          transaction: processingTransaction,
+        },
       }),
     );
     paymentGateway.charge.mockReturnValue(
@@ -359,17 +394,19 @@ describe('PayTransactionUseCase', () => {
 
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
-      card: validCard,
+      ...validPayment,
       delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
-      expect(result.error.code).toBe(PaymentErrorCode.PAYMENT_GATEWAY_FAILED);
+      expect(result.error.code).toBe(
+        PaymentErrorCode.PAYMENT_GATEWAY_FAILED,
+      );
     }
-    expect(orderRepository.releasePaymentAttempt).toHaveBeenCalledWith(
-      processingTransaction.id,
-    );
+    expect(
+      orderRepository.releasePaymentAttempt,
+    ).toHaveBeenCalledWith(processingTransaction.id);
     expect(orderRepository.finalizePayment).not.toHaveBeenCalled();
   });
 
@@ -377,7 +414,10 @@ describe('PayTransactionUseCase', () => {
     orderRepository.claimPaymentAttempt.mockReturnValue(
       okAsync({
         outcome: 'claimed',
-        payable: { order: pendingOrder, transaction: processingTransaction },
+        payable: {
+          order: pendingOrder,
+          transaction: processingTransaction,
+        },
       }),
     );
     paymentGateway.charge.mockReturnValue(
@@ -393,13 +433,15 @@ describe('PayTransactionUseCase', () => {
 
     const result = await useCase.execute({
       transactionUid: processingTransaction.uid,
-      card: validCard,
+      ...validPayment,
       delivery: validDelivery,
     });
 
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
-      expect(result.error.code).toBe(OrderErrorCode.PERSISTENCE_FAILED);
+      expect(result.error.code).toBe(
+        OrderErrorCode.PERSISTENCE_FAILED,
+      );
     }
   });
 });

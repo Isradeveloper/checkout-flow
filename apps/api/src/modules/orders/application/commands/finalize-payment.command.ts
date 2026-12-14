@@ -1,4 +1,7 @@
-import type { OrderStatusCode, TransactionStatusCode } from '@checkout-flow/catalog';
+import type {
+  OrderStatusCode,
+  TransactionStatusCode,
+} from '@checkout-flow/catalog';
 
 export type DeliverySnapshot = {
   firstName: string;
@@ -16,9 +19,9 @@ export type DeliverySnapshot = {
 
 export type FinalizePaymentCardSnapshot = {
   installments: number;
-  cardLast4: string;
-  cardExpMonth: number;
-  cardExpYear: number;
+  cardLast4: string | null;
+  cardExpMonth: number | null;
+  cardExpYear: number | null;
 };
 
 export type FinalizePaymentCommand = {
