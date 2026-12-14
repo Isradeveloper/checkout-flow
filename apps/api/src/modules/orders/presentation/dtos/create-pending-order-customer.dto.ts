@@ -11,6 +11,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   ToLowerCase,
   Trim,
@@ -19,18 +20,21 @@ import {
 const IDENTIFICATION_TYPE_CODES = Object.values(IdentificationTypeCode);
 
 export class CreatePendingOrderCustomerDto {
+  @ApiProperty({ example: 'Ana', maxLength: 100 })
   @IsString()
   @Trim()
   @IsNotEmpty()
   @MaxLength(100)
   firstName: string;
 
+  @ApiProperty({ example: 'Perez', maxLength: 100 })
   @IsString()
   @Trim()
   @IsNotEmpty()
   @MaxLength(100)
   lastName: string;
 
+  @ApiProperty({ example: 'ana@mail.com', maxLength: 255, format: 'email' })
   @IsString()
   @Trim()
   @ToLowerCase()
@@ -38,6 +42,11 @@ export class CreatePendingOrderCustomerDto {
   @MaxLength(255)
   email: string;
 
+  @ApiProperty({
+    example: '+57 3001234567',
+    maxLength: 30,
+    description: 'Phone number in E.164 format with spaces (e.g. +57 3001234567).',
+  })
   @IsString()
   @Trim()
   @IsNotEmpty()
@@ -47,6 +56,11 @@ export class CreatePendingOrderCustomerDto {
   @MaxLength(30)
   phone: string;
 
+  @ApiProperty({
+    enum: IDENTIFICATION_TYPE_CODES,
+    example: 'CC',
+    description: 'CC: Colombian national ID (Cedula de Ciudadania), CE: foreigner ID (Cedula de Extranjeria), NIT: tax ID, PP: passport.',
+  })
   @IsString()
   @Trim()
   @IsNotEmpty()
@@ -55,6 +69,7 @@ export class CreatePendingOrderCustomerDto {
   })
   identificationTypeCode: string;
 
+  @ApiProperty({ example: '1234567890', maxLength: 50 })
   @IsString()
   @Trim()
   @IsNotEmpty()
