@@ -19,9 +19,10 @@ export class UpsertCustomerUseCase {
   async execute(
     command: UpsertCustomerCommand,
   ): Promise<Result<Customer, CustomerError>> {
-    return this.customerRepository.upsertByEmail({
+    return this.customerRepository.upsertByIdentification({
       ...command,
       email: normalizeCustomerEmail(command.email),
+      identificationNumber: command.identificationNumber.trim(),
     });
   }
 }

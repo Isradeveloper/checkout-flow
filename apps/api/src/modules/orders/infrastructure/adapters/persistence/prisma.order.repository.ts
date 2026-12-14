@@ -12,7 +12,8 @@ import type {
   DbClient,
   TransactionClient,
 } from '../../../../common/domain/types/index.js';
-import { upsertCustomerByEmail } from '../../../../customers/infrastructure/adapters/persistence/transactions/upsert-customer-by-email.js';
+import { isPrismaException } from '../../../../common/infrastructure/prisma/is-prisma-exception.js';
+import { upsertCustomerByIdentification } from '../../../../customers/infrastructure/adapters/persistence/transactions/upsert-customer-by-identification.js';
 import { reserveProductStock } from '../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
 import { PrismaService } from '../../../../../prisma/prisma.service.js';
 import { commitOrderItemReservations } from './transactions/commit-order-item-reservations.js';
@@ -416,7 +417,10 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         }
 
         const catalogs = await this.resolvePendingCatalogs(tx);
-        const customer = await upsertCustomerByEmail(tx, command.customer);
+        const customer = await upsertCustomerByIdentification(
+          tx,
+          command.customer,
+        );
         const persistCommand = await this.lockAndRevalidateProducts(
           tx,
           command,
@@ -774,6 +778,10 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
   }
 
   private mapPersistenceError(cause: unknown): OrderError {
+    if (isPrismaException(cause)) {
+      throw cause;
+    }
+
     if (
       cause &&
       typeof cause === 'object' &&

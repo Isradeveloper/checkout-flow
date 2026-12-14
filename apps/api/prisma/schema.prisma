@@ -27,18 +27,36 @@ model Product {
   @@map("products")
 }
 
-model Customer {
+model IdentificationType {
   id        Int      @id @default(autoincrement())
-  uid       String   @unique @default(uuid()) @db.Uuid
-  firstName String   @map("first_name")
-  lastName  String   @map("last_name")
-  email     String   @unique
-  phone     String
+  code      String   @unique
+  name      String
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  orders Order[]
+  customers Customer[]
 
+  @@map("identification_types")
+}
+
+model Customer {
+  id                     Int      @id @default(autoincrement())
+  uid                    String   @unique @default(uuid()) @db.Uuid
+  firstName              String   @map("first_name")
+  lastName               String   @map("last_name")
+  email                  String
+  phone                  String
+  identificationTypeId   Int      @map("identification_type_id")
+  identificationNumber   String   @map("identification_number")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  identificationType IdentificationType @relation(fields: [identificationTypeId], references: [id], onDelete: Restrict)
+  orders             Order[]
+
+  @@unique([identificationTypeId, identificationNumber])
+  @@index([identificationTypeId])
+  @@index([email])
   @@map("customers")
 }
 

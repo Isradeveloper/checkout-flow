@@ -3,6 +3,8 @@ export type PersistPendingOrderCustomer = {
   lastName: string;
   email: string;
   phone: string;
+  identificationTypeCode: string;
+  identificationNumber: string;
 };
 
 export type PersistPendingOrderItem = {

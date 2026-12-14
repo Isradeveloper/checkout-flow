@@ -72,6 +72,8 @@ describe('CreatePendingOrderUseCase', () => {
       lastName: 'Pérez',
       email: 'ana@mail.com',
       phone: '+57 3001234567',
+      identificationTypeCode: 'CC',
+      identificationNumber: '1234567890',
     },
     items: [
       {
@@ -195,6 +197,8 @@ describe('CreatePendingOrderUseCase', () => {
         lastName: 'Pérez',
         email: 'ana@mail.com',
         phone: '+57 3001234567',
+        identificationTypeCode: 'CC',
+        identificationNumber: '1234567890',
       },
       subtotal: 100_000,
       baseFee: ORDER_BASE_FEE,

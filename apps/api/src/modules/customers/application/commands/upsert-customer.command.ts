@@ -3,4 +3,6 @@ export type UpsertCustomerCommand = {
   lastName: string;
   email: string;
   phone: string;
+  identificationTypeCode: string;
+  identificationNumber: string;
 };

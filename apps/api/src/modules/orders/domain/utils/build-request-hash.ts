@@ -5,6 +5,8 @@ type RequestHashCustomer = {
   lastName: string;
   email: string;
   phone: string;
+  identificationTypeCode: string;
+  identificationNumber: string;
 };
 
 type RequestHashItem = {
@@ -42,6 +44,8 @@ export const buildRequestHash = (params: {
       lastName: params.customer.lastName,
       email: params.customer.email.trim().toLowerCase(),
       phone: params.customer.phone,
+      identificationTypeCode: params.customer.identificationTypeCode,
+      identificationNumber: params.customer.identificationNumber.trim(),
     },
     items: [...quantityByLine.values()].sort((left, right) => {
       const byUid = left.productUid.localeCompare(right.productUid);

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import {
+  IDENTIFICATION_TYPES,
   ORDER_STATUSES,
   PAYMENT_PROVIDERS,
   TRANSACTION_STATUSES,
@@ -164,6 +165,15 @@ const products = [
 ];
 
 async function seedCatalogs(tx: SeedClient) {
+  for (const type of IDENTIFICATION_TYPES) {
+    const row = await tx.identificationType.upsert({
+      where: { code: type.code },
+      update: { name: type.name },
+      create: { ...type },
+    });
+    console.log(`Seeded identification type: ${row.code}`);
+  }
+
   for (const status of ORDER_STATUSES) {
     const row = await tx.orderStatus.upsert({
       where: { code: status.code },

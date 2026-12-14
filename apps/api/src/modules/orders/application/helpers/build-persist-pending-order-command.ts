@@ -40,6 +40,8 @@ export const buildPersistPendingOrderCommand = ({
     lastName: command.customer.lastName,
     email: command.customer.email.trim().toLowerCase(),
     phone: command.customer.phone,
+    identificationTypeCode: command.customer.identificationTypeCode,
+    identificationNumber: command.customer.identificationNumber.trim(),
   };
 
   return {

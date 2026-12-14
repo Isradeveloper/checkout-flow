@@ -63,6 +63,8 @@ export class PlaceOrderAndPayUseCase {
         lastName: delivery.lastName,
         email: delivery.email,
         phone: delivery.phone,
+        identificationTypeCode: delivery.identificationTypeCode,
+        identificationNumber: delivery.identificationNumber,
       },
       items: input.cart.items.map((item) => ({
         productUid: item.productUid,

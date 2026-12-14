@@ -75,7 +75,7 @@ describe('checkout draft domain', () => {
     expect(
       shouldClearCheckoutDraft({
         delivery: createEmptyDeliveryDraft(),
-        card: { holderName: '', expiry: '', last4: '1111', brand: null },
+        card: { holderName: '', expiry: '', last4: '1111', brand: null},
         step: 'idle',
         isModalOpen: false,
       }),

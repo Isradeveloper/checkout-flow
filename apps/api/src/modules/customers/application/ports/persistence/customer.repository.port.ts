@@ -4,7 +4,7 @@ import type { Customer } from '../../../domain/entities/index.js';
 import type { CustomerError } from '../../../domain/errors/index.js';
 
 export abstract class CustomerRepositoryPort {
-  abstract upsertByEmail(
+  abstract upsertByIdentification(
     command: UpsertCustomerCommand,
   ): ResultAsync<Customer, CustomerError>;
 }
