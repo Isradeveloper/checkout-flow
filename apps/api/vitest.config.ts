@@ -8,5 +8,18 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'text-summary'],
+      all: true,
+      include: ['src/**/*.ts'],
+      exclude: [
+        'src/generated/**',
+        'src/main.ts',
+        '**/*.spec.ts',
+        '**/*.e2e-spec.ts',
+        'test/**',
+      ],
+    },
   },
 });

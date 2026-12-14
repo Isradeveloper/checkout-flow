@@ -22,4 +22,10 @@ describe('mapWompiRequestErrorToPaymentError', () => {
     const unknownError = mapWompiRequestErrorToPaymentError(new WompiRequestError(0));
     expect(unknownError.code).toBe(PaymentErrorCode.PAYMENT_GATEWAY_FAILED);
   });
+
+  it('maps HTTP 404 to TRANSACTION_NOT_FOUND', () => {
+    expect(
+      mapWompiRequestErrorToPaymentError(new WompiRequestError(404)).code,
+    ).toBe(PaymentErrorCode.TRANSACTION_NOT_FOUND);
+  });
 });

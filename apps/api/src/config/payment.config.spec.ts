@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from 'vitest';
 
 import { PaymentProviderCode } from '@checkout-flow/catalog';
@@ -152,5 +151,11 @@ describe('resolvePaymentProviderCode', () => {
     expect(resolvePaymentProviderCode(PaymentGatewayMode.WOMPI)).toBe(
       PaymentProviderCode.WOMPI,
     );
+  });
+
+  it('throws on unsupported mode', () => {
+    expect(() =>
+      resolvePaymentProviderCode('other' as never),
+    ).toThrow(/Unsupported payment gateway mode/);
   });
 });

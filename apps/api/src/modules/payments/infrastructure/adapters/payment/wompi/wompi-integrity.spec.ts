@@ -29,5 +29,14 @@ describe('toWompiAmountInCents', () => {
   it('converts COP major units to centavos', () => {
     expect(toWompiAmountInCents(95_000)).toBe(9_500_000);
     expect(toWompiAmountInCents(113_000)).toBe(11_300_000);
+    expect(toWompiAmountInCents(0)).toBe(0);
+    expect(toWompiAmountInCents(10.5)).toBe(1050);
   });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1])(
+    'throws RangeError for %s',
+    (amount) => {
+      expect(() => toWompiAmountInCents(amount)).toThrow(RangeError);
+    },
+  );
 });
