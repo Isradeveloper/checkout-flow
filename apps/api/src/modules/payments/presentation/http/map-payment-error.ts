@@ -3,6 +3,7 @@ import {
   ConflictException,
   HttpException,
   InternalServerErrorException,
+  NotFoundException,
 } from '@nestjs/common';
 import { mapOrderErrorToHttp } from '../../../orders/presentation/http/map-order-error.js';
 import {
@@ -19,6 +20,11 @@ const isPaymentError = (error: PayTransactionError): error is PaymentError =>
 
 const mapPaymentErrorToHttp = (error: PaymentError): HttpException => {
   switch (error.code) {
+    case PaymentErrorCode.TRANSACTION_NOT_FOUND:
+      return new NotFoundException({
+        message: error.message,
+        code: error.code,
+      });
     case PaymentErrorCode.CARD_INVALID:
       return new BadRequestException({
         message: error.message,
