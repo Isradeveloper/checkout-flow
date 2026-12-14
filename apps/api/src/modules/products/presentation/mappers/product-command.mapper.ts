@@ -1,8 +1,10 @@
 import type {
   CreateProductCommand,
+  ListProductsCommand,
   UpdateProductCommand,
 } from '../../application/commands/index.js';
 import type { CreateProductDto } from '../dtos/create-product.dto.js';
+import type { ListProductsDto } from '../dtos/list-products.dto.js';
 import type { UpdateProductBodyDto } from '../dtos/update-product.dto.js';
 
 export const toCreateProductCommand = (
@@ -25,4 +27,11 @@ export const toUpdateProductCommand = (
   price: dto.price,
   stock: dto.stock,
   images: dto.images,
+});
+
+export const toListProductsCommand = (
+  dto: ListProductsDto,
+): ListProductsCommand => ({
+  page: dto.page,
+  pageSize: dto.pageSize,
 });

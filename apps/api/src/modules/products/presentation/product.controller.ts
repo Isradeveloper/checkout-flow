@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { unwrapResult } from '../../common/presentation/http/unwrap-result.js';
 import {
@@ -18,13 +19,15 @@ import {
   FindProductByUidUseCase,
   UpdateProductUseCase,
 } from '../application/use-cases/index.js';
-import { CreateProductDto, UpdateProductBodyDto } from './dtos/index.js';
+import { CreateProductDto, UpdateProductBodyDto, ListProductsDto } from './dtos/index.js';
 import { mapProductErrorToHttp } from './http/map-product-error.js';
 import {
   toCreateProductCommand,
   toUpdateProductCommand,
 } from './mappers/product-command.mapper.js';
 import { toProductResponse } from './mappers/product-response.mapper.js';
+import type { ListProductsCommand } from '../application/commands/list-products.command.js';
+import { toListProductsCommand } from './mappers/product-command.mapper.js';
 
 @Controller('products')
 export class ProductController {
@@ -37,10 +40,14 @@ export class ProductController {
   ) {}
 
   @Get()
-  async findAll() {
-    const result = await this.findAllProductsUseCase.execute();
-    const products = unwrapResult(result, mapProductErrorToHttp);
-    return products.map(toProductResponse);
+  async findAll(@Query() query: ListProductsDto) {
+    const command = toListProductsCommand(query);
+    const result = await this.findAllProductsUseCase.execute(command);
+    const paginatedResult = unwrapResult(result, mapProductErrorToHttp);
+    return {
+      items: paginatedResult.items.map(toProductResponse),
+      pagination: paginatedResult.pagination,
+    };
   }
 
   @Get(':uid')

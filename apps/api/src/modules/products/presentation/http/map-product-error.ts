@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   InternalServerErrorException,
@@ -15,11 +16,12 @@ export const mapProductErrorToHttp = (error: ProductError): HttpException => {
       return new NotFoundException(error.message);
     case ProductErrorCode.ALREADY_EXISTS:
       return new ConflictException(error.message);
-    default: {
-      const exhaustiveCheck: never = error.code;
+    case ProductErrorCode.INVALID_PAGINATION:
+      return new BadRequestException(error.message);
+    default:
       return new InternalServerErrorException(
-        `Unhandled product error: ${exhaustiveCheck}`,
+        `Unhandled product error: ${(error as never as ProductError).code}`,
       );
-    }
   }
+  
 };

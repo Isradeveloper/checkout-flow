@@ -6,7 +6,7 @@ import type { ProductRepositoryPort } from '../ports/persistence/product.reposit
 export class GetProductsUseCase {
   constructor(private readonly productRepository: ProductRepositoryPort) {}
 
-  execute(): ResultAsync<Product[], ProductError> {
-    return this.productRepository.findAll()
+  execute(page = 1, pageSize = 10): ResultAsync<{ items: Product[]; total: number }, ProductError> {
+    return this.productRepository.findAll(page, pageSize)
   }
 }

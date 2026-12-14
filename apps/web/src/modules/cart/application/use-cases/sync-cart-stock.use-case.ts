@@ -6,9 +6,12 @@ import type { CartRepositoryPort } from '../ports/persistence/cart.repository.po
 export class SyncCartStockUseCase {
   constructor(private readonly cartRepository: CartRepositoryPort) {}
 
-  execute(stockByUid: ReadonlyMap<string, number>): Result<Cart, CartError> {
+  execute(
+    stockByUid: ReadonlyMap<string, number>,
+    priceByUid: ReadonlyMap<string, number> = new Map(),
+  ): Result<Cart, CartError> {
     const cart = this.cartRepository.get()
-    const nextCart = cart.syncStockLimits(stockByUid)
+    const nextCart = cart.syncStockLimits(stockByUid, priceByUid)
     if (nextCart !== cart) {
       this.cartRepository.save(nextCart)
     }

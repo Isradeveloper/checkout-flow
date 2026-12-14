@@ -6,6 +6,8 @@ import {
   PRODUCT_REPOSITORY_PORT,
   ProductRepositoryPort,
 } from '../ports/persistence/product.repository.port.js';
+import type { ListProductsCommand } from '../commands/list-products.command.js';
+import type { PaginatedResult } from '../../../common/domain/types/index.js';
 
 @Injectable()
 export class FindAllProductsUseCase {
@@ -14,7 +16,9 @@ export class FindAllProductsUseCase {
     private readonly productRepository: ProductRepositoryPort,
   ) {}
 
-  async execute(): Promise<Result<Product[], ProductError>> {
-    return this.productRepository.findAll();
+  async execute(
+    command: ListProductsCommand,
+  ): Promise<Result<PaginatedResult<Product>, ProductError>> {
+    return this.productRepository.findAll(command);
   }
 }

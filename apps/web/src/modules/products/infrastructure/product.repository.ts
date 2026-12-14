@@ -1,13 +1,10 @@
-import axios from 'axios'
 import { ResultAsync } from 'neverthrow'
-import { api } from '@/shared/infrastructure/http/api'
+import { productFetchFailed, productNotFound, type ProductError } from '../domain/errors/product.errors'
 import type { ProductRepositoryPort } from '../application/ports/persistence/product.repository.port'
-import {
-  productFetchFailed,
-  productNotFound,
-  type ProductError,
-} from '../domain/errors/product.errors'
 import { Product, ProductImage } from '../domain/product'
+import axios from 'axios'
+import { api } from '@/shared/infrastructure/http/api'
+
 
 type ProductImageDto = {
   id: number
@@ -24,6 +21,16 @@ type ProductDto = {
   price: number
   stock: number
   images: ProductImageDto[]
+}
+
+type PaginatedProductResponse = {
+  items: ProductDto[]
+  pagination: {
+    page: number
+    pageSize: number
+    totalItems: number
+    totalPages: number
+  }
 }
 
 function toProduct(dto: ProductDto): Product {
@@ -52,9 +59,14 @@ function mapAxiosError(error: unknown): ProductError {
 }
 
 export const productRepository: ProductRepositoryPort = {
-  findAll(): ResultAsync<Product[], ProductError> {
+  findAll(page = 1, pageSize = 10): ResultAsync<{ items: Product[]; total: number }, ProductError> {
     return ResultAsync.fromPromise(
-      api.get<ProductDto[]>('/products').then(({ data }) => data.map(toProduct)),
+      api.get<PaginatedProductResponse>(`/products?page=${page}&pageSize=${pageSize}`).then(
+        ({ data }) => ({
+          items: data.items.map(toProduct),
+          total: data.pagination.totalItems,
+        }),
+      ),
       mapAxiosError,
     )
   },
