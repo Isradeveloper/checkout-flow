@@ -11,4 +11,4 @@ export abstract class PaymentGatewayPort {
   ): ResultAsync<PaymentChargeResult, PaymentError>;
 }
 
-export const PAYMENT_GATEWAY_PORT = 'PAYMENT_GATEWAY_PORT';
+export const PAYMENT_GATEWAY_PORT = Symbol('PAYMENT_GATEWAY_PORT');
