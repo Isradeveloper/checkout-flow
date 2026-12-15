@@ -83,8 +83,8 @@ function sampleProduct(uid = 'uid-1', price = 1000, stock = 5): Product {
 
 function expiresSoonTerms() {
   return {
-    endUserPolicy: { acceptanceToken: 'acc-1', permalink: 'https://wompi.co/p.pdf' },
-    personalDataAuth: { acceptanceToken: 'auth-1', permalink: 'https://wompi.co/a.pdf' },
+    endUserPolicy: { acceptanceToken: 'acc-1', permalink: 'https://external-gateway.example/p.pdf' },
+    personalDataAuth: { acceptanceToken: 'auth-1', permalink: 'https://external-gateway.example/a.pdf' },
     fetchedAt: Date.now(),
   }
 }

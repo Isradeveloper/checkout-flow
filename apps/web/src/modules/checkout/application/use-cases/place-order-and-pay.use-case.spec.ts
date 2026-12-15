@@ -11,8 +11,8 @@ import { ValidateDeliveryDraftUseCase } from './validate-delivery-draft.use-case
 const TOKEN: CardToken = { id: 'tok_stagtest_abc' }
 
 const TERMS: AcceptanceTerms = {
-  endUserPolicy: { acceptanceToken: 'eyJ.policy', permalink: 'https://wompi.co/terms.pdf' },
-  personalDataAuth: { acceptanceToken: 'eyJ.personal', permalink: 'https://wompi.co/personal.pdf' },
+  endUserPolicy: { acceptanceToken: 'eyJ.policy', permalink: 'https://external-gateway.example/terms.pdf' },
+  personalDataAuth: { acceptanceToken: 'eyJ.personal', permalink: 'https://external-gateway.example/personal.pdf' },
   fetchedAt: 0,
 }
 

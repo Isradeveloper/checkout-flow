@@ -5,7 +5,7 @@ import {
   checkoutAcceptanceUnavailable,
   type CheckoutAcceptanceUnavailableError,
 } from '../../domain/errors/checkout.errors'
-import { getWompiPublicKey, wompiApi } from './wompi.client'
+import { getExternalGatewayPublicKey, externalGatewayApi } from './external-gateway.client'
 
 type PresignedAcceptanceDto = {
   acceptance_token?: string
@@ -43,15 +43,15 @@ function toMerchantTerms(response: MerchantInfoResponse): MerchantAcceptanceTerm
   }
 }
 
-export const wompiMerchantAcceptanceRepository: MerchantAcceptancePort = {
+export const externalGatewayMerchantAcceptanceRepository: MerchantAcceptancePort = {
   getAcceptanceTerms(): ResultAsync<MerchantAcceptanceTerms, CheckoutAcceptanceUnavailableError> {
-    const publicKey = getWompiPublicKey()
+    const publicKey = getExternalGatewayPublicKey()
     if (!publicKey) {
       return errAsync(checkoutAcceptanceUnavailable('Payment terms are not configured'))
     }
 
     return ResultAsync.fromPromise(
-      wompiApi
+      externalGatewayApi
         .get<MerchantInfoResponse>('/merchants/info', {
           headers: { 'x-merchant-public-key': publicKey },
         })

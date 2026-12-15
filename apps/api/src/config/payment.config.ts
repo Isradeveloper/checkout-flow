@@ -2,13 +2,13 @@ import { PaymentProviderCode } from '@checkout-flow/catalog';
 
 export const PaymentGatewayMode = {
   STUB: 'stub',
-  WOMPI: 'wompi',
+  EXTERNAL_GATEWAY: 'external_gateway',
 } as const;
 
 export type PaymentGatewayMode =
   (typeof PaymentGatewayMode)[keyof typeof PaymentGatewayMode];
 
-export type PaymentWompiCredentials = {
+export type PaymentExternalGatewayCredentials = {
   privateKey: string;
   integritySecret: string;
   eventsSecret: string | null;
@@ -18,7 +18,7 @@ export type PaymentWompiCredentials = {
 export type PaymentConfig = {
   requestedMode: PaymentGatewayMode;
   mode: PaymentGatewayMode;
-  wompi: PaymentWompiCredentials | null;
+  externalGateway: PaymentExternalGatewayCredentials | null;
   fallbackReason: string | null;
 };
 
@@ -26,10 +26,10 @@ export const PAYMENT_CONFIG = Symbol('PAYMENT_CONFIG');
 
 export type PaymentEnvInput = {
   PAYMENT_GATEWAY: PaymentGatewayMode;
-  WOMPI_PRIVATE_KEY?: string;
-  WOMPI_INTEGRITY_SECRET?: string;
-  WOMPI_EVENTS_SECRET?: string;
-  WOMPI_BASE_URL?: string;
+  EXTERNAL_GATEWAY_PRIVATE_KEY?: string;
+  EXTERNAL_GATEWAY_INTEGRITY_SECRET?: string;
+  EXTERNAL_GATEWAY_EVENTS_SECRET?: string;
+  EXTERNAL_GATEWAY_BASE_URL?: string;
 };
 
 function normalizeEnv(value?: string): string | null {
@@ -37,12 +37,12 @@ function normalizeEnv(value?: string): string | null {
   return normalized || null;
 }
 
-function resolveWompiCredentials(
+function resolveExternalGatewayCredentials(
   env: PaymentEnvInput,
-): PaymentWompiCredentials | null {
-  const privateKey = normalizeEnv(env.WOMPI_PRIVATE_KEY);
-  const integritySecret = normalizeEnv(env.WOMPI_INTEGRITY_SECRET);
-  const baseUrl = normalizeEnv(env.WOMPI_BASE_URL);
+): PaymentExternalGatewayCredentials | null {
+  const privateKey = normalizeEnv(env.EXTERNAL_GATEWAY_PRIVATE_KEY);
+  const integritySecret = normalizeEnv(env.EXTERNAL_GATEWAY_INTEGRITY_SECRET);
+  const baseUrl = normalizeEnv(env.EXTERNAL_GATEWAY_BASE_URL);
 
   if (!privateKey || !integritySecret || !baseUrl) {
     return null;
@@ -51,7 +51,7 @@ function resolveWompiCredentials(
   return {
     privateKey,
     integritySecret,
-    eventsSecret: normalizeEnv(env.WOMPI_EVENTS_SECRET),
+    eventsSecret: normalizeEnv(env.EXTERNAL_GATEWAY_EVENTS_SECRET),
     baseUrl,
   };
 }
@@ -65,27 +65,27 @@ export function resolvePaymentConfig(
     return {
       requestedMode,
       mode: PaymentGatewayMode.STUB,
-      wompi: null,
+      externalGateway: null,
       fallbackReason: null,
     };
   }
 
-  const wompi = resolveWompiCredentials(env);
+  const externalGateway = resolveExternalGatewayCredentials(env);
 
-  if (!wompi) {
+  if (!externalGateway) {
     return {
       requestedMode,
       mode: PaymentGatewayMode.STUB,
-      wompi: null,
+      externalGateway: null,
       fallbackReason:
-        'Missing required Wompi configuration: private key, integrity secret or base URL.',
+        'Missing required ExternalGateway configuration: private key, integrity secret or base URL.',
     };
   }
 
   return {
     requestedMode,
-    mode: PaymentGatewayMode.WOMPI,
-    wompi,
+    mode: PaymentGatewayMode.EXTERNAL_GATEWAY,
+    externalGateway,
     fallbackReason: null,
   };
 }
@@ -94,8 +94,8 @@ export function resolvePaymentProviderCode(
   mode: PaymentGatewayMode,
 ): (typeof PaymentProviderCode)[keyof typeof PaymentProviderCode] {
   switch (mode) {
-    case PaymentGatewayMode.WOMPI:
-      return PaymentProviderCode.WOMPI;
+    case PaymentGatewayMode.EXTERNAL_GATEWAY:
+      return PaymentProviderCode.EXTERNAL_GATEWAY;
     case PaymentGatewayMode.STUB:
       return PaymentProviderCode.FAKE;
     default: {

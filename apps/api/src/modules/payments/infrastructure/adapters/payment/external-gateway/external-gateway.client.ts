@@ -1,23 +1,23 @@
 import axios, { isAxiosError, type AxiosInstance } from 'axios';
 
-import type { PaymentWompiCredentials } from '../../../../../../config/payment.config.js';
+import type { PaymentExternalGatewayCredentials } from '../../../../../../config/payment.config.js';
 
-export const WOMPI_HTTP_TIMEOUT_MS = 15_000;
+export const EXTERNAL_GATEWAY_HTTP_TIMEOUT_MS = 15_000;
 
-export type WompiApiErrorBody = {
+export type ExternalGatewayApiErrorBody = {
   type?: string;
   reason?: string;
   messages?: Record<string, string[]>;
 };
 
-export type WompiApiEnvelope<T> = {
+export type ExternalGatewayApiEnvelope<T> = {
   data?: T;
-  error?: WompiApiErrorBody;
+  error?: ExternalGatewayApiErrorBody;
 };
 
-export function formatWompiErrorDetail(
+export function formatExternalGatewayErrorDetail(
   status: number,
-  body?: WompiApiErrorBody,
+  body?: ExternalGatewayApiErrorBody,
   rawResponse?: unknown,
 ): string {
   const parts: string[] = [`HTTP ${status}`];
@@ -50,22 +50,22 @@ export function formatWompiErrorDetail(
   return parts.join(' | ');
 }
 
-export class WompiRequestError extends Error {
-  readonly body?: WompiApiErrorBody;
+export class ExternalGatewayRequestError extends Error {
+  readonly body?: ExternalGatewayApiErrorBody;
   readonly rawResponse?: unknown;
 
   constructor(
     readonly status: number,
-    options?: { body?: WompiApiErrorBody; rawResponse?: unknown },
+    options?: { body?: ExternalGatewayApiErrorBody; rawResponse?: unknown },
   ) {
     super(
-      formatWompiErrorDetail(
+      formatExternalGatewayErrorDetail(
         status,
         options?.body,
         options?.rawResponse,
       ),
     );
-    this.name = 'WompiRequestError';
+    this.name = 'ExternalGatewayRequestError';
     this.body = options?.body;
     this.rawResponse = options?.rawResponse;
   }
@@ -75,12 +75,12 @@ function trimTrailingSlash(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '');
 }
 
-export function createWompiAxiosInstance(
-  credentials: PaymentWompiCredentials,
+export function createExternalGatewayAxiosInstance(
+  credentials: PaymentExternalGatewayCredentials,
 ): AxiosInstance {
   return axios.create({
     baseURL: trimTrailingSlash(credentials.baseUrl),
-    timeout: WOMPI_HTTP_TIMEOUT_MS,
+    timeout: EXTERNAL_GATEWAY_HTTP_TIMEOUT_MS,
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${credentials.privateKey}`,
@@ -88,48 +88,48 @@ export function createWompiAxiosInstance(
   });
 }
 
-function toWompiRequestError(error: unknown): WompiRequestError {
+function toExternalGatewayRequestError(error: unknown): ExternalGatewayRequestError {
   if (isAxiosError(error)) {
     const rawResponse = error.response?.data;
-    const envelope = rawResponse as WompiApiEnvelope<unknown> | undefined;
+    const envelope = rawResponse as ExternalGatewayApiEnvelope<unknown> | undefined;
     const body = envelope?.error;
     const status = error.response?.status ?? 0;
 
-    return new WompiRequestError(status, { body, rawResponse });
+    return new ExternalGatewayRequestError(status, { body, rawResponse });
   }
 
-  if (error instanceof WompiRequestError) {
+  if (error instanceof ExternalGatewayRequestError) {
     return error;
   }
 
-  return new WompiRequestError(0);
+  return new ExternalGatewayRequestError(0);
 }
 
-export type WompiHttpClient = {
-  post: <T>(path: string, body: unknown) => Promise<WompiApiEnvelope<T>>;
-  get: <T>(path: string) => Promise<WompiApiEnvelope<T>>;
+export type ExternalGatewayHttpClient = {
+  post: <T>(path: string, body: unknown) => Promise<ExternalGatewayApiEnvelope<T>>;
+  get: <T>(path: string) => Promise<ExternalGatewayApiEnvelope<T>>;
 };
 
-export function createWompiHttpClient(
-  credentials: PaymentWompiCredentials,
-): WompiHttpClient {
-  const api = createWompiAxiosInstance(credentials);
+export function createExternalGatewayHttpClient(
+  credentials: PaymentExternalGatewayCredentials,
+): ExternalGatewayHttpClient {
+  const api = createExternalGatewayAxiosInstance(credentials);
 
   return {
     async post<T>(path: string, body: unknown) {
       try {
-        const { data } = await api.post<WompiApiEnvelope<T>>(path, body);
+        const { data } = await api.post<ExternalGatewayApiEnvelope<T>>(path, body);
         return data ?? {};
       } catch (error) {
-        throw toWompiRequestError(error);
+        throw toExternalGatewayRequestError(error);
       }
     },
     async get<T>(path: string) {
       try {
-        const { data } = await api.get<WompiApiEnvelope<T>>(path);
+        const { data } = await api.get<ExternalGatewayApiEnvelope<T>>(path);
         return data ?? {};
       } catch (error) {
-        throw toWompiRequestError(error);
+        throw toExternalGatewayRequestError(error);
       }
     },
   };

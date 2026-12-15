@@ -7,8 +7,8 @@ import { GetAcceptanceTermsUseCase } from './get-acceptance-terms.use-case'
 const NOW = 1_800_000_000_000
 
 const providerTerms: MerchantAcceptanceTerms = {
-  endUserPolicy: { acceptanceToken: 'eyJ.policy', permalink: 'https://wompi.co/terms.pdf' },
-  personalDataAuth: { acceptanceToken: 'eyJ.personal', permalink: 'https://wompi.co/personal.pdf' },
+  endUserPolicy: { acceptanceToken: 'eyJ.policy', permalink: 'https://external-gateway.example/terms.pdf' },
+  personalDataAuth: { acceptanceToken: 'eyJ.personal', permalink: 'https://external-gateway.example/personal.pdf' },
 }
 
 describe('GetAcceptanceTermsUseCase', () => {

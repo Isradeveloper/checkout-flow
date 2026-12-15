@@ -24,8 +24,8 @@ function makeStore(state: Record<string, unknown> = {}) {
 }
 
 const TERMS = {
-  endUserPolicy: { acceptanceToken: 'a', permalink: 'https://wompi.co/policy.pdf' },
-  personalDataAuth: { acceptanceToken: 'b', permalink: 'https://wompi.co/auth.pdf' },
+  endUserPolicy: { acceptanceToken: 'a', permalink: 'https://external-gateway.example/policy.pdf' },
+  personalDataAuth: { acceptanceToken: 'b', permalink: 'https://external-gateway.example/auth.pdf' },
   fetchedAt: 0,
 }
 
@@ -55,7 +55,7 @@ describe('CheckoutSummaryAcceptance', () => {
     expect(wrapper.text()).toContain('end-user policy')
     expect(wrapper.text()).toContain('personal data authorization')
     const links = wrapper.findAll('a').map((a) => a.attributes('href'))
-    expect(links).toContain('https://wompi.co/policy.pdf')
-    expect(links).toContain('https://wompi.co/auth.pdf')
+    expect(links).toContain('https://external-gateway.example/policy.pdf')
+    expect(links).toContain('https://external-gateway.example/auth.pdf')
   })
 })

@@ -8,16 +8,16 @@ import { ValidateCardDraftUseCase } from './application/use-cases/validate-card-
 import { ValidateDeliveryDraftUseCase } from './application/use-cases/validate-delivery-draft.use-case'
 import { checkoutDraftRepository } from './infrastructure/checkout-draft.repository'
 import { checkoutPaymentRepository } from './infrastructure/checkout-payment.repository'
-import { wompiCardTokenizerRepository } from './infrastructure/wompi/wompi-card-tokenizer.repository'
-import { wompiMerchantAcceptanceRepository } from './infrastructure/wompi/wompi-merchant-acceptance.repository'
+import { externalGatewayCardTokenizerRepository } from './infrastructure/external-gateway/external-gateway-card-tokenizer.repository'
+import { externalGatewayMerchantAcceptanceRepository } from './infrastructure/external-gateway/external-gateway-merchant-acceptance.repository'
 
 export const validateDeliveryDraft = new ValidateDeliveryDraftUseCase()
 export const validateCardDraft = new ValidateCardDraftUseCase()
 export const getCheckoutDraft = new GetCheckoutDraftUseCase(checkoutDraftRepository)
 export const saveCheckoutDraft = new SaveCheckoutDraftUseCase(checkoutDraftRepository)
 export const clearCheckoutDraft = new ClearCheckoutDraftUseCase(checkoutDraftRepository)
-export const tokenizeCard = new TokenizeCardUseCase(validateCardDraft, wompiCardTokenizerRepository)
-export const getAcceptanceTerms = new GetAcceptanceTermsUseCase(wompiMerchantAcceptanceRepository)
+export const tokenizeCard = new TokenizeCardUseCase(validateCardDraft, externalGatewayCardTokenizerRepository)
+export const getAcceptanceTerms = new GetAcceptanceTermsUseCase(externalGatewayMerchantAcceptanceRepository)
 export const placeOrderAndPay = new PlaceOrderAndPayUseCase(
   checkoutPaymentRepository,
   validateDeliveryDraft,

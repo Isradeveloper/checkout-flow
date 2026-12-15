@@ -17,12 +17,12 @@ export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string().default('development'),
 
   // Payment
-  PAYMENT_GATEWAY: Joi.string().valid(PaymentGatewayMode.STUB, PaymentGatewayMode.WOMPI).required(),
+  PAYMENT_GATEWAY: Joi.string().valid(PaymentGatewayMode.STUB, PaymentGatewayMode.EXTERNAL_GATEWAY).required(),
   
-  WOMPI_PRIVATE_KEY: Joi.string().trim().empty('').optional(),
-  WOMPI_INTEGRITY_SECRET: Joi.string().trim().empty('').optional(),
-  WOMPI_EVENTS_SECRET: Joi.string().trim().empty('').optional(),
-  WOMPI_BASE_URL: Joi.string().uri().empty('').optional(),
+  EXTERNAL_GATEWAY_PRIVATE_KEY: Joi.string().trim().empty('').optional(),
+  EXTERNAL_GATEWAY_INTEGRITY_SECRET: Joi.string().trim().empty('').optional(),
+  EXTERNAL_GATEWAY_EVENTS_SECRET: Joi.string().trim().empty('').optional(),
+  EXTERNAL_GATEWAY_BASE_URL: Joi.string().uri().empty('').optional(),
 
   SWAGGER_API_URL: Joi.string().uri().empty('').optional(),
 });
@@ -31,10 +31,10 @@ export interface EnvVars {
   DATABASE_URL: string;
   NODE_ENV: string;
   PAYMENT_GATEWAY: PaymentGatewayModeType;
-  WOMPI_PRIVATE_KEY?: string;
-  WOMPI_INTEGRITY_SECRET?: string;
-  WOMPI_EVENTS_SECRET?: string;
-  WOMPI_BASE_URL?: string;
+  EXTERNAL_GATEWAY_PRIVATE_KEY?: string;
+  EXTERNAL_GATEWAY_INTEGRITY_SECRET?: string;
+  EXTERNAL_GATEWAY_EVENTS_SECRET?: string;
+  EXTERNAL_GATEWAY_BASE_URL?: string;
   SWAGGER_API_URL?: string;
 }
 

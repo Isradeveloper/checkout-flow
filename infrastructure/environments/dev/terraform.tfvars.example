@@ -14,9 +14,9 @@ web_bucket_name = "checkout-flow-dev-web"
 # then set e.g. "api.example.com" and re-apply (nothing else changes).
 api_origin_domain = ""
 
-# Wompi host for CloudFront /wompi-api/* (required; lives only in tfvars).
+# ExternalGateway host for CloudFront /external-gateway-api/* (required; lives only in tfvars).
 # Staging keys (pub_stagtest_*) only authorize on the UAT host with /v1;
 # production keys use the production host with an empty path. Pick the pair
-# that matches vars.VITE_WOMPI_PUBLIC_KEY in GitHub Actions.
-wompi_origin_domain = "api-sandbox.co.uat.wompi.dev"
-wompi_origin_path   = "/v1"
+# that matches vars.VITE_EXTERNAL_GATEWAY_PUBLIC_KEY in GitHub Actions.
+external_gateway_origin_domain = "api-sandbox.external-gateway.example"
+external_gateway_origin_path   = "/v1"

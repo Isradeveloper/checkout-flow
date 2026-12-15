@@ -5,24 +5,24 @@ const { getMock, getKeyMock } = vi.hoisted(() => ({
   getKeyMock: vi.fn<() => string | null>(),
 }))
 
-vi.mock('./wompi.client', () => ({
-  wompiApi: { get: getMock },
-  getWompiPublicKey: getKeyMock,
+vi.mock('./external-gateway.client', () => ({
+  externalGatewayApi: { get: getMock },
+  getExternalGatewayPublicKey: getKeyMock,
 }))
 
-import { wompiMerchantAcceptanceRepository } from './wompi-merchant-acceptance.repository'
+import { externalGatewayMerchantAcceptanceRepository } from './external-gateway-merchant-acceptance.repository'
 
 const okPayload = {
   data: {
-    presigned_acceptance: { acceptance_token: 'acc-1', permalink: 'https://wompi.co/p.pdf' },
+    presigned_acceptance: { acceptance_token: 'acc-1', permalink: 'https://external-gateway.example/p.pdf' },
     presigned_personal_data_auth: {
       acceptance_token: 'auth-1',
-      permalink: 'https://wompi.co/a.pdf',
+      permalink: 'https://external-gateway.example/a.pdf',
     },
   },
 }
 
-describe('wompiMerchantAcceptanceRepository', () => {
+describe('externalGatewayMerchantAcceptanceRepository', () => {
   beforeEach(() => {
     getMock.mockReset()
     getKeyMock.mockReset()
@@ -32,26 +32,26 @@ describe('wompiMerchantAcceptanceRepository', () => {
 
   it('maps presigned terms from the provider', async () => {
     getMock.mockResolvedValue({ data: okPayload })
-    const result = await wompiMerchantAcceptanceRepository.getAcceptanceTerms()
+    const result = await externalGatewayMerchantAcceptanceRepository.getAcceptanceTerms()
     expect(getMock).toHaveBeenCalledWith('/merchants/info', {
       headers: { 'x-merchant-public-key': 'pub_test_123' },
     })
     expect(result._unsafeUnwrap()).toEqual({
-      endUserPolicy: { acceptanceToken: 'acc-1', permalink: 'https://wompi.co/p.pdf' },
-      personalDataAuth: { acceptanceToken: 'auth-1', permalink: 'https://wompi.co/a.pdf' },
+      endUserPolicy: { acceptanceToken: 'acc-1', permalink: 'https://external-gateway.example/p.pdf' },
+      personalDataAuth: { acceptanceToken: 'auth-1', permalink: 'https://external-gateway.example/a.pdf' },
     })
   })
 
   it('fails when the public key is not configured', async () => {
     getKeyMock.mockReturnValue(null)
-    const result = await wompiMerchantAcceptanceRepository.getAcceptanceTerms()
+    const result = await externalGatewayMerchantAcceptanceRepository.getAcceptanceTerms()
     expect(result._unsafeUnwrapErr().message).toContain('not configured')
     expect(getMock).not.toHaveBeenCalled()
   })
 
   it('fails when a term is missing from the response', async () => {
     getMock.mockResolvedValue({ data: { data: {} } })
-    const result = await wompiMerchantAcceptanceRepository.getAcceptanceTerms()
+    const result = await externalGatewayMerchantAcceptanceRepository.getAcceptanceTerms()
     expect(result._unsafeUnwrapErr().message).toContain('unavailable')
   })
 
@@ -59,21 +59,21 @@ describe('wompiMerchantAcceptanceRepository', () => {
     getMock.mockResolvedValue({
       data: {
         data: {
-          presigned_acceptance: { acceptance_token: 'a', permalink: 'http://wompi.co/p.pdf' },
+          presigned_acceptance: { acceptance_token: 'a', permalink: 'http://external-gateway.example/p.pdf' },
           presigned_personal_data_auth: {
             acceptance_token: 'b',
-            permalink: 'https://wompi.co/a.pdf',
+            permalink: 'https://external-gateway.example/a.pdf',
           },
         },
       },
     })
-    const result = await wompiMerchantAcceptanceRepository.getAcceptanceTerms()
+    const result = await externalGatewayMerchantAcceptanceRepository.getAcceptanceTerms()
     expect(result.isErr()).toBe(true)
   })
 
   it('fails generically on provider errors', async () => {
     getMock.mockRejectedValue(new Error('network'))
-    const result = await wompiMerchantAcceptanceRepository.getAcceptanceTerms()
+    const result = await externalGatewayMerchantAcceptanceRepository.getAcceptanceTerms()
     expect(result._unsafeUnwrapErr().message).toContain('unavailable')
   })
 })

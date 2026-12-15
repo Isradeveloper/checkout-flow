@@ -175,7 +175,7 @@ describe('CreatePendingOrderUseCase', () => {
           paymentProvider: {
             id: 1,
             code: 'FAKE',
-            name: 'Wompi',
+            name: 'ExternalGateway',
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
           },
@@ -296,7 +296,7 @@ describe('CreatePendingOrderUseCase', () => {
           paymentProvider: {
             id: 1,
             code: 'FAKE',
-            name: 'Wompi',
+            name: 'ExternalGateway',
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
           },

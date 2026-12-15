@@ -9,20 +9,20 @@ import {
 } from '../../config/payment.config.js';
 import { PAYMENT_GATEWAY_PORT } from './application/ports/payment/payment-gateway.port.js';
 import { StubPaymentGateway } from './infrastructure/adapters/payment/stub.payment-gateway.js';
-import { WompiPaymentGateway } from './infrastructure/adapters/payment/wompi/wompi.payment-gateway.js';
+import { ExternalGatewayPaymentGateway } from './infrastructure/adapters/payment/external-gateway/external-gateway.payment-gateway.js';
 import { PaymentModule } from './payment.module.js';
 
 const stubConfig: PaymentConfig = {
   requestedMode: PaymentGatewayMode.STUB,
   mode: PaymentGatewayMode.STUB,
-  wompi: null,
+  externalGateway: null,
   fallbackReason: null,
 };
 
-const wompiConfig: PaymentConfig = {
-  requestedMode: PaymentGatewayMode.WOMPI,
-  mode: PaymentGatewayMode.WOMPI,
-  wompi: {
+const externalGatewayConfig: PaymentConfig = {
+  requestedMode: PaymentGatewayMode.EXTERNAL_GATEWAY,
+  mode: PaymentGatewayMode.EXTERNAL_GATEWAY,
+  externalGateway: {
     privateKey: 'prv_test',
     integritySecret: 'secret',
     eventsSecret: null,
@@ -56,17 +56,17 @@ describe('PaymentModule gateway factory', () => {
     await moduleRef.close();
   });
 
-  it('provides WompiPaymentGateway in wompi mode', async () => {
-    const moduleRef = await buildModule(wompiConfig);
+  it('provides ExternalGatewayPaymentGateway in external_gateway mode', async () => {
+    const moduleRef = await buildModule(externalGatewayConfig);
     const gateway = moduleRef.get(PAYMENT_GATEWAY_PORT);
-    expect(gateway).toBeInstanceOf(WompiPaymentGateway);
+    expect(gateway).toBeInstanceOf(ExternalGatewayPaymentGateway);
     await moduleRef.close();
   });
 
-  it('throws when wompi mode lacks credentials', async () => {
+  it('throws when external_gateway mode lacks credentials', async () => {
     await expect(
-      buildModule({ ...wompiConfig, wompi: null }),
-    ).rejects.toThrow(/Wompi credentials are required|can't resolve/i);
+      buildModule({ ...externalGatewayConfig, externalGateway: null }),
+    ).rejects.toThrow(/ExternalGateway credentials are required|can't resolve/i);
   });
 
   it('throws on unsupported mode', async () => {

@@ -43,4 +43,4 @@ exact statements.
    | `CF_DISTRIBUTION_ID` | output `cloudfront_distribution_id` |
    | `API_ECR_REPOSITORY` | `checkout-flow-dev/api` (from `api_ecr_repository_url`) |
    | `ECS_CLUSTER` / `ECS_SERVICE` | `checkout-flow-dev-api` |
-   | `VITE_WOMPI_PUBLIC_KEY` | _(optional)_ public key baked into the bundle |
+   | `VITE_EXTERNAL_GATEWAY_PUBLIC_KEY` | _(optional)_ public key baked into the bundle |

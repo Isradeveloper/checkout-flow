@@ -13,7 +13,7 @@
 
 Full-stack e-commerce monorepo featuring a **Vue 3 + Vuex 4** SPA (catalog, cart, and a 5-step checkout wizard) and a **NestJS + PostgreSQL** API. Both applications are engineered using **Hexagonal Architecture (Ports & Adapters)** and **Railway Oriented Programming (ROP)** via `neverthrow`. 
 
-Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable adapters: a deterministic **stub adapter** for local development/testing and a **sandbox gateway** proxied same-origin through **AWS CloudFront** (`/wompi-api/*`).
+Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable adapters: a deterministic **stub adapter** for local development/testing and a **sandbox gateway** proxied same-origin through **AWS CloudFront** (`/external-gateway-api/*`).
 
 | Resource | Endpoint / Reference |
 | :--- | :--- |
@@ -139,17 +139,17 @@ cp apps/web/.env.example apps/web/.env
 
 ```dotenv
 # apps/web/.env
-VITE_WOMPI_PUBLIC_KEY=<your-sandbox-public-key>
-VITE_WOMPI_BASE_URL=<your-gateway-sandbox-base-url>/v1
+VITE_EXTERNAL_GATEWAY_PUBLIC_KEY=<your-sandbox-public-key>
+VITE_EXTERNAL_GATEWAY_BASE_URL=<your-gateway-sandbox-base-url>/v1
 ```
 
 ```dotenv
 # apps/api/.env
-PAYMENT_GATEWAY=wompi
-WOMPI_PRIVATE_KEY=<your-sandbox-private-key>
-WOMPI_INTEGRITY_SECRET=<your-sandbox-integrity-secret>
-WOMPI_EVENTS_SECRET=<your-sandbox-events-secret>
-WOMPI_BASE_URL=<your-gateway-sandbox-base-url>/v1
+PAYMENT_GATEWAY=external_gateway
+EXTERNAL_GATEWAY_PRIVATE_KEY=<your-sandbox-private-key>
+EXTERNAL_GATEWAY_INTEGRITY_SECRET=<your-sandbox-integrity-secret>
+EXTERNAL_GATEWAY_EVENTS_SECRET=<your-sandbox-events-secret>
+EXTERNAL_GATEWAY_BASE_URL=<your-gateway-sandbox-base-url>/v1
 ```
 
 **Sandbox Test Cards:**
@@ -181,7 +181,7 @@ checkout-flow/
 │   │           ├── products/     # Catalog CRUD & lazy stock release
 │   │           ├── customers/    # Idempotent customer upsert
 │   │           ├── orders/       # Pending order creation & stock reservation
-│   │           └── payments/     # Payment execution (Stub / Wompi adapters)
+│   │           └── payments/     # Payment execution (Stub / ExternalGateway adapters)
 │   └── web/                  # Vue 3.5 + Vite 8 + Vuex 4 (Hexagonal by module)
 │       ├── src/
 │       │   ├── app/router/       # Routes: / and /products/:uid
@@ -191,13 +191,13 @@ checkout-flow/
 │       │   │   ├── cart/         # Slide-over cart & stock sync
 │       │   │   └── checkout/     # 5-step modal wizard, JWE tokenizer, summary
 │       │   └── shared/           # shadcn-vue UI primitives, composables, utils
-│       └── vite.config.ts        # Dev proxies for /api and /wompi-api
+│       └── vite.config.ts        # Dev proxies for /api and /external-gateway-api
 ├── packages/
 │   ├── catalog/              # Shared fees, domain statuses, providers, stub cards
 │   └── validation/           # Card brand detection, Luhn check, phone validation
 ├── infrastructure/           # AWS Terraform IaC
 │   ├── modules/
-│   │   ├── spa-frontend/     # S3 + CloudFront (OAC, /api & /wompi-api proxies)
+│   │   ├── spa-frontend/     # S3 + CloudFront (OAC, /api & /external-gateway-api proxies)
 │   │   ├── api/              # Aurora Serverless v2 + ECS Fargate + ALB + ECR
 │   │   └── github-deploy/    # Least-privilege OIDC IAM role for GitHub Actions
 │   └── environments/dev/     # Environment composition, tfvars, outputs
@@ -242,7 +242,7 @@ infrastructure/               ◀── Driven Adapters
     persistence/                PrismaProductRepository, PrismaOrderRepository, tx helpers
     payment/
       stub.payment-gateway.ts   Deterministic in-memory adapter for local/CI tests
-      wompi/                    Sandbox HTTP client, SHA-256 integrity signer, status mapper
+      external_gateway/                    Sandbox HTTP client, SHA-256 integrity signer, status mapper
 ```
 
 **Railway Oriented Programming (ROP):** Use cases return `ResultAsync<T, E>` from `neverthrow` and chain operations via `.andThen()` and `.map()`. Controllers contain zero business logic—they simply map incoming DTOs to commands, invoke the use case, and translate the `Result` into an HTTP response via `unwrapResult`.
@@ -252,16 +252,16 @@ infrastructure/               ◀── Driven Adapters
 | `PAYMENT_GATEWAY` | Adapter Class | DB Provider | Purpose |
 | :--- | :--- | :--- | :--- |
 | `stub` | `StubPaymentGateway` | `FAKE` | Local dev & automated tests; approves/declines by token with zero network calls |
-| `wompi` | `WompiPaymentGateway` | `WOMPI` | Live sandbox integration with SHA-256 payload integrity signatures |
+| `external_gateway` | `ExternalGatewayPaymentGateway` | `EXTERNAL_GATEWAY` | Live sandbox integration with SHA-256 payload integrity signatures |
 
-> **Fail-Fast Guarantee:** If `PAYMENT_GATEWAY=wompi` is set without valid credentials, `PaymentConfigModule` aborts startup immediately rather than silently falling back to the stub adapter.
+> **Fail-Fast Guarantee:** If `PAYMENT_GATEWAY=external_gateway` is set without valid credentials, `PaymentConfigModule` aborts startup immediately rather than silently falling back to the stub adapter.
 
 ### 4.2 Frontend Layering (`apps/web/src/modules/<module>/`)
 
 - **Presentation:** Vue 3 `<script setup>` pages and modal components.
 - **Vuex Store (`store.ts`):** Orchestrates actions, commits mutations, triggers toast notifications, and manages `sessionStorage` persistence.
 - **Application:** Pure use cases (`TokenizeCardUseCase`, `PlaceOrderAndPayUseCase`) operating against `CardTokenizerPort` and `CheckoutPaymentPort`.
-- **Infrastructure:** Axios repositories targeting `/api` and `/wompi-api`, plus `jose` JWE encryption (`RSA-OAEP-256` / `A256GCM`).
+- **Infrastructure:** Axios repositories targeting `/api` and `/external-gateway-api`, plus `jose` JWE encryption (`RSA-OAEP-256` / `A256GCM`).
 
 ### 4.3 Shared Workspace Packages
 
@@ -279,7 +279,7 @@ sequenceDiagram
     participant DB as Aurora PostgreSQL
 
     Customer->>Web: Submits delivery & card details
-    Web->>PG: POST /tokens/cards (JWE encrypted via /wompi-api)
+    Web->>PG: POST /tokens/cards (JWE encrypted via /external-gateway-api)
     PG-->>Web: Opaque card token
     Web->>API: POST /orders (Header: Idempotency-Key)
     API->>DB: Upsert customer + PENDING order + lock & reserve stock (tx)
@@ -450,7 +450,7 @@ erDiagram
 | `transactions` | Gateway attempts | Stores only PCI-safe metadata (`provider_ref`, `installments`, `card_last4`, `card_exp_month`, `card_exp_year`) |
 | `deliveries` | Shipping details (1:1 order) | Inserted atomically inside the same DB transaction that finalizes payment |
 
-**Reference Seed Codes:** ID Types (`CC`, `CE`, `NIT`, `PP`) · Order Statuses (`PENDING`, `PAID`, `FAILED`, `CANCELLED`) · Transaction Statuses (`PENDING`, `APPROVED`, `DECLINED`, `VOIDED`, `ERROR`, `PROCESSING`) · Transaction Types (`PAYMENT`, `REFUND`) · Providers (`FAKE`, `WOMPI`) · Currency (`COP`).
+**Reference Seed Codes:** ID Types (`CC`, `CE`, `NIT`, `PP`) · Order Statuses (`PENDING`, `PAID`, `FAILED`, `CANCELLED`) · Transaction Statuses (`PENDING`, `APPROVED`, `DECLINED`, `VOIDED`, `ERROR`, `PROCESSING`) · Transaction Types (`PAYMENT`, `REFUND`) · Providers (`FAKE`, `EXTERNAL_GATEWAY`) · Currency (`COP`).
 
 ---
 
@@ -505,11 +505,11 @@ Templates are provided at `apps/api/.env.example` and `apps/web/.env.example`.
 | Variable | Required | Description |
 | :--- | :--- | :--- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string (`postgresql://user:pass@host:5432/db?schema=public`) |
-| `PAYMENT_GATEWAY` | Yes | `stub` (local/CI) or `wompi` (live sandbox) |
-| `WOMPI_PRIVATE_KEY` | If `wompi` | Gateway private key (stored in AWS Secrets Manager in prod) |
-| `WOMPI_INTEGRITY_SECRET` | If `wompi` | Secret used to compute SHA-256 charge integrity signatures |
-| `WOMPI_EVENTS_SECRET` | Optional | Webhook event verification secret |
-| `WOMPI_BASE_URL` | If `wompi` | Sandbox API base URL (e.g., `https://<gateway-host>/v1`) |
+| `PAYMENT_GATEWAY` | Yes | `stub` (local/CI) or `external_gateway` (live sandbox) |
+| `EXTERNAL_GATEWAY_PRIVATE_KEY` | If `external_gateway` | Gateway private key (stored in AWS Secrets Manager in prod) |
+| `EXTERNAL_GATEWAY_INTEGRITY_SECRET` | If `external_gateway` | Secret used to compute SHA-256 charge integrity signatures |
+| `EXTERNAL_GATEWAY_EVENTS_SECRET` | Optional | Webhook event verification secret |
+| `EXTERNAL_GATEWAY_BASE_URL` | If `external_gateway` | Sandbox API base URL (e.g., `https://<gateway-host>/v1`) |
 | `PORT` | Optional | HTTP server port (defaults to `3000`) |
 | `NODE_ENV` | Optional | Runtime mode (`production` in ECS) |
 | `SWAGGER_API_URL` | Optional | Public base URL the Swagger UI executes against (proxy prefix included, e.g. `https://<cloudfront-domain>/api`). Unset: `http://localhost:3000`. In production it is injected from AWS Secrets Manager |
@@ -520,8 +520,8 @@ Templates are provided at `apps/api/.env.example` and `apps/web/.env.example`.
 
 | Variable | Description |
 | :--- | :--- |
-| `VITE_WOMPI_PUBLIC_KEY` | Sandbox **public** key embedded into the frontend bundle at build time |
-| `VITE_WOMPI_BASE_URL` | **Local dev only:** configures Vite's `/wompi-api` dev proxy |
+| `VITE_EXTERNAL_GATEWAY_PUBLIC_KEY` | Sandbox **public** key embedded into the frontend bundle at build time |
+| `VITE_EXTERNAL_GATEWAY_BASE_URL` | **Local dev only:** configures Vite's `/external-gateway-api` dev proxy |
 | `VITE_API_BASE_URL` | Optional override; defaults to relative `/api` path |
 
 ---
@@ -537,7 +537,7 @@ Templates are provided at `apps/api/.env.example` and `apps/web/.env.example`.
 ## 9. Frontend (Vue 3 + Vuex 4)
 
 - **Stack:** Vue 3.5 (`<script setup>`), Vite 8, Vue Router 5, Vuex 4, Tailwind CSS 4, `shadcn-vue` (Reka UI), `axios`, `neverthrow`, and `jose`.
-- **Client-Side Encryption:** `TokenizeCardUseCase` validates card inputs and encrypts the payload in-browser using JWE (`RSA-OAEP-256` + `A256GCM`) against the gateway's public key via `POST /wompi-api/tokens/cards`. Raw card numbers and CVVs are wiped from memory immediately after tokenization.
+- **Client-Side Encryption:** `TokenizeCardUseCase` validates card inputs and encrypts the payload in-browser using JWE (`RSA-OAEP-256` + `A256GCM`) against the gateway's public key via `POST /external-gateway-api/tokens/cards`. Raw card numbers and CVVs are wiped from memory immediately after tokenization.
 - **Mobile-First UI:** Responsive grid and slide-over cart/summary drawers tailored down to `375px` viewports (iPhone SE).
 
 ### 9.1 Stub Tokens (API-Level Testing)
@@ -570,7 +570,7 @@ flowchart TB
     subgraph EDGE["CloudFront Distribution"]
         CF["Path-Based Behaviors"]
         F1["CF Function: strip /api"]
-        F2["CF Function: strip /wompi-api"]
+        F2["CF Function: strip /external-gateway-api"]
         F3["CF Function: SPA fallback"]
     end
 
@@ -585,7 +585,7 @@ flowchart TB
     U -->|"HTTPS"| CF
     CF -->|"/* (default) & /assets/*"| S3
     CF -->|"/api/*"| F1 --> ALB
-    CF -->|"/wompi-api/*"| F2 --> PG
+    CF -->|"/external-gateway-api/*"| F2 --> PG
     F3 -.->|"Rewrite to /index.html"| S3
     ALB --> ECS
     ECS -->|"TCP 5432"| DB
@@ -605,7 +605,7 @@ A single HTTPS domain serves the SPA and proxies both backend and gateway APIs s
 | `/assets/*` | S3 (OAC) | None | `public, max-age=31536000, immutable` |
 | `/*` (Default) | S3 (OAC) | Rewrites non-file routes to `/index.html` | `no-cache` (instant deploys) |
 | `/api/*` | API ALB | Strips `/api` prefix | `no-cache` (forwards `Idempotency-Key`, `Authorization`) |
-| `/wompi-api/*` | Gateway Sandbox | Strips `/wompi-api` prefix | `no-cache` |
+| `/external-gateway-api/*` | Gateway Sandbox | Strips `/external-gateway-api` prefix | `no-cache` |
 
 ### 10.3 Compute & Database (`api` module)
 
@@ -630,8 +630,8 @@ cp terraform.tfvars.example terraform.tfvars
 # 3. Populate required variables in terraform.tfvars:
 #    project, environment, aws_region, web_bucket_name,
 #    api_image_uri        (ECR repository image URI)
-#    wompi_origin_domain  (Sandbox gateway hostname)
-#    wompi_origin_path    ("/v1" for sandbox)
+#    external_gateway_origin_domain  (Sandbox gateway hostname)
+#    external_gateway_origin_path    ("/v1" for sandbox)
 #    api_origin_domain    (Leave empty "" on initial apply; see step 5)
 
 # 4. Provision base infrastructure
@@ -680,7 +680,7 @@ Configure under **Settings → Secrets and variables → Actions → Variables**
 | `CF_DISTRIBUTION_ID` | `terraform output cloudfront_distribution_id` |
 | `API_ECR_REPOSITORY` | `checkout-flow-dev/api` |
 | `ECS_CLUSTER` / `ECS_SERVICE` | `checkout-flow-dev-api` |
-| `VITE_WOMPI_PUBLIC_KEY` | Gateway sandbox public key |
+| `VITE_EXTERNAL_GATEWAY_PUBLIC_KEY` | Gateway sandbox public key |
 
 ---
 
@@ -742,8 +742,8 @@ curl http://localhost:3000/health
 | `P1001: Can't reach database server` | PostgreSQL container is down or still initializing | Run `docker compose up -d db`, wait for the health check, and verify `DATABASE_URL` |
 | API fails on boot with `PAYMENT_GATEWAY` error | Missing `.env` file | Copy `cp apps/api/.env.example apps/api/.env` (defaults to `stub`) |
 | `Cannot find module '#prisma'` | Prisma client has not been generated | Run `pnpm --filter api exec prisma generate --schema prisma/schema.prisma` |
-| *"Card payments are not configured"* in UI | `VITE_WOMPI_PUBLIC_KEY` is unset | Add it to `apps/web/.env` (local) or GitHub Variables (AWS) and rebuild |
-| Local tokenization returns `404` on `/wompi-api` | `VITE_WOMPI_BASE_URL` is missing | Set `VITE_WOMPI_BASE_URL` in `apps/web/.env` and restart Vite |
+| *"Card payments are not configured"* in UI | `VITE_EXTERNAL_GATEWAY_PUBLIC_KEY` is unset | Add it to `apps/web/.env` (local) or GitHub Variables (AWS) and rebuild |
+| Local tokenization returns `404` on `/external-gateway-api` | `VITE_EXTERNAL_GATEWAY_BASE_URL` is missing | Set `VITE_EXTERNAL_GATEWAY_BASE_URL` in `apps/web/.env` and restart Vite |
 | Product stock appears locked after abandoned checkout | Active 30-minute `PENDING` reservation | Wait 30 minutes or trigger `GET /products` / `POST /orders` to lazily release expired holds |
 | CloudFront `/api/*` serves `index.html` or `404` | `api_origin_domain` was left blank in `terraform.tfvars` | Complete step 5 in [§10.4](#104-initial-deployment-with-terraform) with the ALB DNS name |
 
@@ -752,7 +752,7 @@ curl http://localhost:3000/health
 ## 16. Key Architectural Decisions
 
 - **Symmetric Hexagonal Architecture + ROP:** Separating domain rules from NestJS, Vuex, and Prisma keeps business logic 100% pure and testable. Using `neverthrow` (`ResultAsync`) turns domain failures into explicit return types rather than untyped exceptions.
-- **Same-Origin Edge Routing via CloudFront:** Routing `/api/*` and `/wompi-api/*` through CloudFront Functions eliminates CORS preflight latency and cross-origin cookie/header friction on the critical checkout path.
+- **Same-Origin Edge Routing via CloudFront:** Routing `/api/*` and `/external-gateway-api/*` through CloudFront Functions eliminates CORS preflight latency and cross-origin cookie/header friction on the critical checkout path.
 - **Two-Phase Order & Payment Lifecycle:** Decoupling `POST /orders` (stock reservation) from `POST /transactions/:uid/pay` (gateway execution) ensures safe idempotent retries without risking double-sold inventory or orphaned charges.
 - **Zero-Cron Lazy Reservation Cleanup:** Evaluating reservation TTLs (`30 min`) during stock reads and order creation avoids infrastructure overhead while keeping inventory consistent.
 - **Cost-Optimized Cloud Footprint:** Aurora Serverless v2 auto-pause (`0 ACU`), single-task Fargate (`256/512`), and S3/CloudFront hosting keep idle cloud costs near zero while preserving production-grade deployment patterns.

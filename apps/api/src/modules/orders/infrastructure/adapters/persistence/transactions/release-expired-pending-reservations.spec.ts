@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { releaseExpiredPendingReservations } from './release-expired-pending-reservations.js';
+import {
+  EXPIRED_RESERVATION_BATCH_SIZE,
+  releaseExpiredPendingReservations,
+} from './release-expired-pending-reservations.js';
 
 const makeClient = (overrides: Record<string, unknown> = {}) => {
   const client = {
@@ -23,6 +26,7 @@ const makeClient = (overrides: Record<string, unknown> = {}) => {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     payment: { update: vi.fn().mockResolvedValue({}) },
     product: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
@@ -41,6 +45,29 @@ describe('releaseExpiredPendingReservations', () => {
     expect(client.order.findMany).not.toHaveBeenCalled();
   });
 
+  it('bounds the expired scan to one batch, oldest first', async () => {
+    const client = makeClient();
+
+    await releaseExpiredPendingReservations(client as never);
+
+    expect(client.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { createdAt: 'asc' },
+        take: EXPIRED_RESERVATION_BATCH_SIZE,
+      }),
+    );
+  });
+
+  it('honours an explicit batch size', async () => {
+    const client = makeClient();
+
+    await releaseExpiredPendingReservations(client as never, 5);
+
+    expect(client.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 5 }),
+    );
+  });
+
   it('cancels expired orders, releases stock, voids transactions and expires idempotency key', async () => {
     const client = makeClient();
     client.order.findMany.mockResolvedValue([
@@ -55,8 +82,8 @@ describe('releaseExpiredPendingReservations', () => {
       data: { orderStatusId: 9 },
     });
     expect(client.product.updateMany).toHaveBeenCalled();
-    expect(client.transaction.update).toHaveBeenCalledWith({
-      where: { id: 30 },
+    expect(client.transaction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [30] } },
       data: { transactionStatusId: 5 },
     });
     expect(client.payment.update).toHaveBeenCalledWith({
@@ -99,7 +126,7 @@ describe('releaseExpiredPendingReservations', () => {
 
     await releaseExpiredPendingReservations(client as never);
 
-    expect(client.transaction.update).not.toHaveBeenCalled();
+    expect(client.transaction.updateMany).not.toHaveBeenCalled();
   });
 
   it('handles orders without payment relation', async () => {
