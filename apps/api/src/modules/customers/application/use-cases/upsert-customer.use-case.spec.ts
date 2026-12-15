@@ -24,7 +24,7 @@ describe('UpsertCustomerUseCase', () => {
       firstName: 'Ana',
       lastName: 'Pérez',
       email: 'ana@mail.com',
-      phone: '+57 3001234567',
+      phone: '+573001234567',
       identificationTypeId: 1,
       identificationNumber: '1234567890',
       createdAt: new Date('2026-01-01'),
@@ -37,7 +37,7 @@ describe('UpsertCustomerUseCase', () => {
       firstName: 'Ana',
       lastName: 'Pérez',
       email: '  Ana@Mail.COM  ',
-      phone: '+57 3001234567',
+      phone: '+573001234567',
       identificationTypeCode: 'CC',
       identificationNumber: '1234567890',
     });
@@ -47,7 +47,7 @@ describe('UpsertCustomerUseCase', () => {
       firstName: 'Ana',
       lastName: 'Pérez',
       email: 'ana@mail.com',
-      phone: '+57 3001234567',
+      phone: '+573001234567',
       identificationTypeCode: 'CC',
       identificationNumber: '1234567890',
     });

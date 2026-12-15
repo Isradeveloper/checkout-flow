@@ -58,7 +58,7 @@ function validDelivery() {
     firstName: 'Ada',
     lastName: 'Lovelace',
     email: 'ada@example.com',
-    phone: '+57 3001234567',
+    phone: '+573001234567',
     identificationTypeCode: 'CC',
     identificationNumber: '1234567890',
     address: 'Calle 1',

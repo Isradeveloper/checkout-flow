@@ -8,7 +8,7 @@ const base = {
   firstName: ' Ana ',
   lastName: ' Perez ',
   email: '  ANA@Mail.COM ',
-  phone: '+57 3001234567',
+  phone: '+573001234567',
   identificationTypeCode: 'CC',
   identificationNumber: '1234567890',
 };

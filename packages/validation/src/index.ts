@@ -27,8 +27,8 @@ export {
 } from './card/index.js'
 export { DIGITS_OR_EMPTY_PATTERN, DIGITS_PATTERN, onlyDigits } from './digits.js'
 export {
-  isPhoneE164Spaced,
-  PHONE_E164_SPACED_EXAMPLE,
-  PHONE_E164_SPACED_MESSAGE,
-  PHONE_E164_SPACED_PATTERN,
+  isPhoneE164,
+  PHONE_E164_EXAMPLE,
+  PHONE_E164_MESSAGE,
+  PHONE_E164_PATTERN,
 } from './phone.js'

@@ -132,7 +132,7 @@ const validDelivery = {
   firstName: 'Ana',
   lastName: 'Perez',
   email: 'ana@example.com',
-  phone: '+57 300 123 4567',
+  phone: '+573001234567',
   identificationTypeCode: 'CC',
   identificationNumber: '1234567890',
   address: 'Calle 1 #2-3',

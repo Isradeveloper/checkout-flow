@@ -5,7 +5,7 @@ import {
   COUNTRIES,
   IDENTIFICATION_TYPES,
 } from '@checkout-flow/catalog'
-import { onlyDigits, PHONE_E164_SPACED_EXAMPLE } from '@checkout-flow/validation'
+import { onlyDigits, PHONE_E164_EXAMPLE } from '@checkout-flow/validation'
 import type { DeliveryDraft, DeliveryField } from '../../domain/delivery'
 import FormField from '@/shared/presentation/components/FormField.vue'
 import FormSection from '@/shared/presentation/components/FormSection.vue'
@@ -118,7 +118,7 @@ function updateField(field: DeliveryField, value: string) {
         type="tel"
         :model-value="delivery.phone"
         autocomplete="tel"
-        :placeholder="PHONE_E164_SPACED_EXAMPLE"
+        :placeholder="PHONE_E164_EXAMPLE"
         :error="fieldError('phone')"
         @update:model-value="updateField('phone', $event)"
         @blur="markTouched('phone')"

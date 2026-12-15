@@ -16,7 +16,7 @@ export class CustomerResponseDto {
   @ApiProperty({ example: 'ana@mail.com', format: 'email' })
   email: string;
 
-  @ApiProperty({ example: '+57 3001234567' })
+  @ApiProperty({ example: '+573001234567' })
   phone: string;
 
   @ApiProperty({
