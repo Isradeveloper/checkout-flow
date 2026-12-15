@@ -30,6 +30,10 @@ module "api" {
   aws_region  = var.aws_region
 
   image_uri = var.api_image_uri
+
+  # Swagger executes through the CloudFront /api proxy: the distribution
+  # domain + /api (seeded into Secrets Manager; live value wins on re-apply).
+  swagger_api_url = "https://${module.frontend.distribution_domain_name}/api"
 }
 
 # GitHub Actions deploy role (OIDC). Imported from the manually-created

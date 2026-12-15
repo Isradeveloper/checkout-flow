@@ -23,6 +23,8 @@ export const envValidationSchema = Joi.object({
   WOMPI_INTEGRITY_SECRET: Joi.string().trim().empty('').optional(),
   WOMPI_EVENTS_SECRET: Joi.string().trim().empty('').optional(),
   WOMPI_BASE_URL: Joi.string().uri().empty('').optional(),
+
+  SWAGGER_API_URL: Joi.string().uri().empty('').optional(),
 });
 
 export interface EnvVars {
@@ -33,6 +35,7 @@ export interface EnvVars {
   WOMPI_INTEGRITY_SECRET?: string;
   WOMPI_EVENTS_SECRET?: string;
   WOMPI_BASE_URL?: string;
+  SWAGGER_API_URL?: string;
 }
 
 const validationResult = envValidationSchema.validate(process.env, {
