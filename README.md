@@ -8,8 +8,8 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Aurora%20Serverless%20v2-336791?logo=postgresql&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-ECS%20Fargate%20%C2%B7%20CloudFront%20%C2%B7%20S3-FF9900?logo=amazonwebservices&logoColor=white)
 ![Terraform](https://img.shields.io/badge/Terraform-%3E%3D%201.5-7B42BC?logo=terraform&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-742%20passing-brightgreen)
-![Coverage](https://img.shields.io/badge/Coverage-API%2098.77%25%20%C2%B7%20Web%2088.43%25-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-817%20passing-brightgreen)
+![Coverage](https://img.shields.io/badge/Coverage-API%2098.20%25%20%C2%B7%20Web%2088.36%25-brightgreen)
 
 Full-stack e-commerce monorepo featuring a **Vue 3 + Vuex 4** SPA (catalog, cart, and a 5-step checkout wizard) and a **NestJS + PostgreSQL** API. Both applications are engineered using **Hexagonal Architecture (Ports & Adapters)** and **Railway Oriented Programming (ROP)** via `neverthrow`. 
 
@@ -125,7 +125,7 @@ pnpm dev:web             # Start Web dev server
 pnpm build               # Build all apps and shared packages
 pnpm build:web           # Production build of the Vue SPA
 pnpm build:api           # Production build of the NestJS API
-pnpm test                # Run all unit test suites (742 tests)
+pnpm test                # Run all unit test suites (817 tests)
 pnpm lint                # Run linters across the workspace
 pnpm type-check          # Run TypeScript type checks
 ```
@@ -701,7 +701,7 @@ Unit and integration suites run on **Vitest** with **v8** coverage reporting.
 | TypeScript path aliases | Both API configs (`vitest.config.ts`, `vitest.config.e2e.ts`) use `resolve.tsconfigPaths: true`; the unit config also aliases the `#prisma` subpath import to the generated TypeScript source (`src/generated/prisma/client.ts`) instead of `dist/` | Would require `moduleNameMapper` entries mirroring `tsconfig.json` and a `ts-jest`/SWC transform |
 | DOM environment | `environment: 'jsdom'` declared inline in `apps/web/vitest.config.ts` | Requires the separate `jest-environment-jsdom` package since Jest 28 |
 | Coverage | `@vitest/coverage-v8` reports coverage from Node's native V8 instrumentation (no extra Istanbul/Babel instrumentation step); the web workspace enforces its 80% thresholds in `vitest.config.ts` | Default Istanbul coverage adds a source-instrumentation transform on top of the test transform |
-| Speed | Transpiles through the Vite pipeline with on-demand transforms and test rerun caching — relevant for a suite of **808 tests across 128 files** | Generally slower cold starts in ESM/TypeScript projects due to the additional transform layer |
+| Speed | Transpiles through the Vite pipeline with on-demand transforms and test rerun caching — relevant for a suite of **817 tests across 128 files** | Generally slower cold starts in ESM/TypeScript projects due to the additional transform layer |
 | Familiarity | Jest-compatible API (`describe`, `it`, `expect`, `beforeEach`); only the mock namespace changes (`vi.fn()` / `vi.mock()` instead of `jest.*`), and `globals: true` is enabled in the API configs | Native to NestJS default templates, but historically geared to CommonJS projects |
 
 In short: Jest is a mature, perfectly valid runner — and in a CommonJS NestJS project without Vite it would be a sensible default. Here, however, it would mean maintaining two build pipelines (Vite for the app, Jest/Babel for the tests), experimental ESM flags, and hand-mirrored alias/transform configuration for every workspace. Vitest removes that duplication: one runner, one Vite transform pipeline, and one coverage provider serve the API, the web app, and the shared validation package, which also keeps CI (`pnpm test` via Turbo, gating both deploy workflows) uniform.
@@ -710,17 +710,17 @@ In short: Jest is a mature, perfectly valid runner — and in a CommonJS NestJS 
 
 | Workspace Package | Test Files | Total Tests | Statements | Branches | Functions | Lines |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `apps/api` | 71 | **400** | **98.25%** | 90.05% | 96.73% | 98.20% |
-| `apps/web` | 52 | **337** | **88.43%** | 87.68% | 84.07% | 88.28% |
+| `apps/api` | 71 | **406** | **98.20%** | 90.45% | 96.79% | 98.16% |
+| `apps/web` | 52 | **346** | **88.36%** | 87.48% | 83.88% | 88.31% |
 | `@checkout-flow/validation` | 5 | **65** | **94.28%** | 83.87% | 100% | 100% |
-| **Total** | **128** | **808** | — | — | — | — |
+| **Total** | **128** | **817** | — | — | — | — |
 
 Both applications exceed the **80%** coverage target (`apps/web` enforces thresholds directly in `vitest.config.ts`).
 
 ### 12.3 Running Tests
 
 ```bash
-pnpm test                                        # Run all 808 tests via Turbo
+pnpm test                                        # Run all 817 tests via Turbo
 pnpm --filter api run test:cov                   # API unit tests + v8 coverage
 pnpm --filter api run test:e2e                   # API end-to-end tests
 pnpm --filter web run test:coverage              # Web unit tests + HTML coverage report
