@@ -18,148 +18,142 @@ type SeedClient = Prisma.TransactionClient;
 
 const products = [
   {
-    sku: 'BAG-TOTE-001',
-    name: 'Everyday Carry Tote',
-    description: 'A considered carryall in heavyweight organic cotton.',
-    price: 189000,
-    stock: 12,
-    images: [
-      'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85',
-    ],
-  },
-  {
-    sku: 'HOME-CER-002',
-    name: 'Studio Ceramic Set',
+    sku: 'TECH-PHN-001',
+    name: 'Nova Pro X18 Smartphone',
     description:
-      'Hand-finished stoneware for the daily ritual — a thoughtfully weighted bowl and plate pair shaped for breakfast, late dinners, and the quiet moments in between. Each piece is glazed by hand so no two sets feel exactly the same, made to stay on the table for years rather than seasons.',
-    price: 248000,
-    stock: 8,
+      'Flagship smartphone with a high-resolution display and refined edges, made for people who live between photos, video, and apps. Its main camera captures scenes in great detail in any light, while the long-lasting battery powers full days without depending on the charger. Premium finish and smooth performance for work, entertainment, and content creation.',
+    price: 4999000,
+    stock: 15,
     images: [
-      'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1578500494198-334b9226d572?auto=format&fit=crop&w=900&q=85',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797352932/Apple-iPhone-18-Pro-2up-Geo-260909-lp.jpg.news_app_ed_mjoltu.webp',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797352932/iphone-18-pro_mxb8w7.webp',
     ],
   },
   {
-    sku: 'PAPER-JRN-003',
-    name: 'Field Notes Journal',
-    description: 'A quiet place for the ideas worth keeping.',
-    price: 79000,
-    stock: 0,
+    sku: 'TECH-LPT-002',
+    name: 'Lumen Air 14 Laptop',
+    description:
+      'Ultra-thin laptop with an efficient processor and a sharp display, ideal for working, studying, and creating from anywhere without sacrificing battery life. Its comfortable keyboard, precise trackpad, and lightweight chassis make it the perfect companion for the office, university, and travel. Includes modern connectivity and fast storage so everything opens instantly.',
+    price: 3899000,
+    stock: 10,
     images: [
-      'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=85',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353312/b00-Surface-Laptop-Snapdragon-8Ed-JD-Front_clpxlo.webp',
     ],
   },
   {
-    sku: 'DAILY-BTL-004',
-    name: 'Weekend Bottle',
-    description: 'Double-wall steel, made to go wherever you do.',
-    price: 129000,
-    stock: 21,
+    sku: 'TECH-AUD-003',
+    name: 'AeroSound Over-Ear Wireless Headphones',
+    description:
+      'Over-ear wireless headphones with active noise cancellation and immersive sound to help you focus or unwind anywhere. Soft ear cushions, long-lasting battery, and intuitive controls designed for hours of listening without strain. Perfect for work, study, the gym, and long trips.',
+    price: 649000,
+    stock: 25,
     images: [
-      'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1523362628745-0c100150b504?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1605716311530-b0d4c2a6c5c4?auto=format&fit=crop&w=900&q=85',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353346/6de48f1507953676_AUD009fqBK-soundform-engage-overear-enc-headphones-web-gallery-01_dm024q.webp',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353347/GUEST_ab5e01ad-d628-40b9-bef2-cc325776f5e4_nohpsa.webp',
     ],
   },
   {
-    sku: 'HOME-LMP-005',
-    name: 'Arc Table Lamp',
-    description: 'Warm light for late evenings and quiet desks.',
-    price: 215000,
-    stock: 6,
-    images: [
-      'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1543198126-a8ad8e47fb22?auto=format&fit=crop&w=900&q=85',
-    ],
-  },
-  {
-    sku: 'BAG-SLING-006',
-    name: 'Crossbody Sling',
-    description: 'Compact carry with enough room for the essentials.',
-    price: 156000,
-    stock: 14,
-    images: [
-      'https://images.unsplash.com/photo-1548036328-c165bcf0c6b2?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85',
-    ],
-  },
-  {
-    sku: 'HOME-CND-007',
-    name: 'Cedar Room Candle',
-    description: 'A slow-burning scent for softer mornings at home.',
-    price: 65000,
-    stock: 30,
-    images: [
-      'https://images.unsplash.com/photo-1602602670526-6a5a8c1c3f9b?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1602602670403-3b0a9c8c8b8e?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=900&q=85',
-    ],
-  },
-  {
-    sku: 'DAILY-MUG-008',
-    name: 'Morning Stone Mug',
-    description: 'Thick-walled ceramic that keeps heat where it belongs.',
-    price: 48000,
+    sku: 'TECH-WAT-004',
+    name: 'Pulse Smartwatch Series 9',
+    description:
+      'Smartwatch with a bright display and complete health and activity tracking: steps, sleep, heart rate, and workouts in one place. Smart notifications, water resistance, and interchangeable bands to match your style every day. Your pulse, your pace, and your goals, always in sight.',
+    price: 1099000,
     stock: 18,
     images: [
-      'https://images.unsplash.com/photo-1514228742587-6b1558fcc036?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1577937922572-104b600bc7bf?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=85',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353493/61hDZx1bOoL._AC_UL375_SR375_375__liawzj.webp',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353492/71tTtd9PaZL._AC_UF894_1000_QL80__ezkm18.webp',
     ],
   },
   {
-    sku: 'PAPER-CRD-009',
-    name: 'Letterpress Card Set',
-    description: 'Eight cards for notes that deserve better paper.',
-    price: 52000,
-    stock: 9,
-    images: [
-      'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1516414447565-b14be0adf13e?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=900&q=85',
-    ],
-  },
-  {
-    sku: 'HOME-VSE-010',
-    name: 'Bud Vase Pair',
-    description: 'Two small vessels for a single stem or dried stem.',
-    price: 98000,
-    stock: 11,
-    images: [
-      'https://images.unsplash.com/photo-1581783898377-1c85bf937427?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1487530811176-3780de880c2d?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=900&q=85',
-    ],
-  },
-  {
-    sku: 'DAILY-TWL-011',
-    name: 'Linen Hand Towel',
-    description: 'Washed linen that softens with every use.',
-    price: 72000,
-    stock: 0,
-    images: [
-      'https://images.unsplash.com/photo-1631889993959-41b4e9c6e3c5?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1582735689369-4fe89db71177?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?auto=format&fit=crop&w=900&q=85',
-    ],
-  },
-  {
-    sku: 'BAG-POUCH-012',
-    name: 'Travel Tech Pouch',
-    description: 'Cables, cards, and the small things that wander.',
+    sku: 'HOME-BTL-005',
+    name: 'Terra Steel Reusable Bottle 750ml',
+    description:
+      'Reusable stainless steel bottle with vacuum insulation that keeps your drinks cold or hot for hours. Practical 750 ml capacity, leak-proof sealed lid, and a matte finish that does not retain odors or flavors. A durable companion for the gym, the office, and any adventure.',
     price: 89000,
+    stock: 40,
+    images: [
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353533/CircularCo-Website_-Stainless-Steel_Reusable-Bottle_-Seaglass-Green-_750ml_bcb0o8.webp',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353533/mhl-flask-opener-6900-copy-669195e056bae.jpg_knwowt.webp',
+    ],
+  },
+  {
+    sku: 'BAG-PAK-006',
+    name: 'Trail Pro 34L Backpack',
+    description:
+      '34-liter backpack with a padded laptop compartment and smart organization for cables, books, and everyday essentials. Ergonomic back panel and water-resistant materials to move comfortably in any weather. Designed for the city, university, and weekend trips.',
+    price: 349000,
+    stock: 14,
+    images: [
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353565/Pro34L_front3_4right_gtoaoh.webp',
+    ],
+  },
+  {
+    sku: 'BEAUTY-PRF-007',
+    name: 'Royale Morocco Eau de Parfum',
+    description:
+      'Warm and elegant eau de parfum with spicy and woody notes that linger on the skin for hours. A versatile scent for day and night, presented in a refined bottle ready for gifting. For those who prefer to leave a mark without saying a word.',
+    price: 459000,
+    stock: 12,
+    images: [
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353597/RDP-Royale_Social1_4-5_za0xc4.webp',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353597/Morocco_PDP_Thumbnail_dbrtae.webp',
+    ],
+  },
+  {
+    sku: 'BEAUTY-CRM-008',
+    name: 'HydraGlow Moisturizing Cream',
+    description:
+      'Lightweight, fast-absorbing facial moisturizing cream that nourishes the skin without leaving a greasy feel. With hydrating ingredients that help maintain elasticity and the natural glow of your face throughout the day. Suitable for daily care of all skin types.',
+    price: 139000,
+    stock: 35,
+    images: [
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353641/63f2b83a-7915-4e2c-9d44-2840e1389e91.46fb38549baa1978bf189a170752c184_bpnrzb.webp',
+    ],
+  },
+  {
+    sku: 'FASH-SGL-009',
+    name: 'Solstice Polarized Sunglasses',
+    description:
+      'Sunglasses with UV protection and polarized lenses that reduce glare and protect your eyes in style. Lightweight, durable frame made for sunny days in the city, at the beach, or on the road. Includes a protective case to take them anywhere.',
+    price: 259000,
+    stock: 20,
+    images: [
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353666/shadedeye-safety-glasses-85901-16-64_600_adkdna.webp',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353666/C1-Sunglasses-solglas_C3_B6gon-PP93C1-6010-D_fgorot.webp',
+    ],
+  },
+  {
+    sku: 'TECH-SPK-010',
+    name: 'GripGo Bluetooth Speaker',
+    description:
+      'Portable, compact Bluetooth speaker with powerful sound to fill any space, at home or outdoors. Long-lasting rechargeable battery, splash-resistant design, and simple controls to play your music wirelessly. The ideal companion for gatherings, outings, and afternoons with friends.',
+    price: 549000,
     stock: 16,
     images: [
-      'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1548036328-c165bcf0c6b2?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=900&q=85',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353709/LS_JBL_GRIP_RED_HERO_0026_x3_uwsniz.webp',
+    ],
+  },
+  {
+    sku: 'TECH-TV-011',
+    name: 'VisionMax 4K Smart Television',
+    description:
+      '4K smart TV with a large-format display, vibrant colors, and deep contrast for home cinema. Direct access to your favorite streaming platforms, wireless connectivity, and integrated sound that enhances every scene. Ideal for sports, series, and video games on the big screen.',
+    price: 2699000,
+    stock: 7,
+    images: [
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353732/81pieXC63IL_sjxmoz.webp',
+    ],
+  },
+  {
+    sku: 'TECH-CAM-012',
+    name: 'Instax Mini SE Instant Camera',
+    description:
+      'Compact, colorful instant camera that prints your photos on the spot, ideal for sharing memories with friends and family. Automatic exposure, built-in flash, and a lightweight design made to take to parties, trips, and outings. Point, shoot, and keep the moment on real paper.',
+    price: 489000,
+    stock: 22,
+    images: [
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797364625/Instax_MiniSE_Blue_3QRight_sRGB_V1C_axazly.webp',
+      'https://res.cloudinary.com/isradeveloper/image/upload/v1797353761/61JavBEclHL_pzkkqd.webp',
     ],
   },
 ];
@@ -221,11 +215,11 @@ async function seedProducts(tx: SeedClient) {
       },
     },
   });
-  await tx.product.deleteMany({
-    where: {
-      sku: { notIn: keepSkus },
-    },
-  });
+  
+    await tx.payment.deleteMany({})
+    await tx.order.deleteMany({})
+    await tx.orderItem.deleteMany({})
+    await tx.product.deleteMany({});
 
   for (const product of products) {
     const created = await tx.product.upsert({
