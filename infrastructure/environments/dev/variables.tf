@@ -61,6 +61,12 @@ variable "github_repo" {
   default     = "Isradeveloper/checkout-flow"
 }
 
+variable "github_environment" {
+  description = "GitHub Actions environment of the deploy jobs (matches `environment:` in the workflows)."
+  type        = string
+  default     = "Test"
+}
+
 variable "acm_certificate_arn" {
   description = "ACM certificate ARN in us-east-1 when custom_domain is set."
   type        = string

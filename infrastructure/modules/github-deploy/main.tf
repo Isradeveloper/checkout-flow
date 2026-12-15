@@ -24,6 +24,12 @@ variable "github_repo" {
   type        = string
 }
 
+variable "github_environment" {
+  description = "GitHub Actions environment name used by the deploy jobs (e.g. Test). Empty disables the :environment: sub pattern."
+  type        = string
+  default     = ""
+}
+
 variable "web_bucket_name" {
   description = "SPA bucket the web deploy syncs to."
   type        = string
@@ -56,6 +62,21 @@ variable "ecs_task_role_arn" {
 
 locals {
   name = "${var.project}-${var.environment}"
+
+  # GitHub emits the sub in two shapes: with names (ref/workflow_dispatch)
+  # and with numeric ids "owner@id/repo@id" for environment-scoped jobs.
+  # Cover the scoped one with wildcards; aws: can only narrow it further.
+  # See https://docs.github.com/en/actions/security-for-github-actions/security-hardening-for-github-actions/configuring-openid-connect-in-amazon-web-services
+  oidc_subs = concat(
+    [
+      "repo:${var.github_repo}:ref:refs/heads/main",
+      "repo:${var.github_repo}:workflow_dispatch",
+    ],
+    var.github_environment != "" ? [
+      "repo:*@*/checkout-flow@*:environment:${var.github_environment}",
+      "repo:${var.github_repo}:environment:${var.github_environment}",
+    ] : [],
+  )
 }
 
 # OIDC provider for GitHub Actions (created once per account; imported).
@@ -79,16 +100,10 @@ data "aws_iam_policy_document" "github_deploy_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Jobs with an `environment:` claim get sub "...:environment:<name>"
-    # (with numeric owner/repo ids), which does NOT match "repo:<name>:*".
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "repo:${var.github_repo}:ref:refs/heads/main",
-        "repo:${var.github_repo}:environment:Test",
-        "repo:${var.github_repo}:workflow_dispatch",
-      ]
+      values   = local.oidc_subs
     }
   }
 }
