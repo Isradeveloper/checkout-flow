@@ -48,6 +48,23 @@ export function last4FromValidCardNumber(number: string): string | null {
   return cardNumberLast4(number)
 }
 
+/**
+ * Parses the `MM/YY` expiry typed in the form into full-year parts.
+ * Returns nulls when the expiry is incomplete (e.g. `1/` while typing).
+ */
+export function parseCardExpiry(expiry: string): { month: number | null; year: number | null } {
+  const match = expiry.trim().match(/^(\d{2})\/(\d{2})$/)
+  if (!match) return { month: null, year: null }
+
+  const month = Number(match[1])
+  const shortYear = Number(match[2])
+  if (!Number.isInteger(month) || month < 1 || month > 12) {
+    return { month: null, year: null }
+  }
+
+  return { month, year: 2000 + shortYear }
+}
+
 /** Brand only from a complete, Luhn-valid PAN — same gate as last4. */
 export function brandFromValidCardNumber(number: string): CardBrand | null {
   if (!isCardNumberValid(number)) return null

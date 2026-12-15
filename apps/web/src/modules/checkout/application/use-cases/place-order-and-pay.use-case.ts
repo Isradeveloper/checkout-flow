@@ -5,7 +5,7 @@ import {
   type AcceptanceState,
   type AcceptanceTerms,
 } from '../../domain/acceptance'
-import type { CardToken } from '../../domain/card-token'
+import type { CardPayMetadata, CardToken } from '../../domain/card-token'
 import type { CheckoutResult } from '../../domain/checkout-result'
 import type { DeliveryDraft } from '../../domain/delivery'
 import {
@@ -34,6 +34,7 @@ export type PayPendingOrderInput = {
   acceptanceTerms: AcceptanceTerms | null
   acceptance: AcceptanceState
   delivery: DeliveryDraft
+  card?: CardPayMetadata
 }
 
 export class PlaceOrderAndPayUseCase {
@@ -100,6 +101,7 @@ export class PlaceOrderAndPayUseCase {
       installments: input.installments,
       acceptance: acceptance.value,
       delivery: deliveryResult.value,
+      card: input.card,
     })
   }
 }

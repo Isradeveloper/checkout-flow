@@ -12,12 +12,13 @@ import {
   type AcceptanceTermKey,
   type AcceptanceTerms,
 } from './domain/acceptance'
-import type { CardToken } from './domain/card-token'
+import type { CardPayMetadata, CardToken } from './domain/card-token'
 import {
   brandFromValidCardNumber,
   createEmptyCardDraft,
   fromPersistedCardDraft,
   last4FromValidCardNumber,
+  parseCardExpiry,
   type CardDraft,
   type CardFieldErrors,
 } from './domain/card'
@@ -435,6 +436,15 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       const acceptanceTerms = state.acceptanceTerms
       const acceptance: AcceptanceState = { ...state.acceptance }
       const delivery = state.draft.delivery
+      // Masked metadata for the API record: last4 already derived from the valid PAN
+      // in state; expiry parsed from the typed MM/YY. Never PAN/CVV.
+      const expiry = parseCardExpiry(state.draft.card.expiry)
+      const card: CardPayMetadata = {
+        cardLast4:
+          last4FromValidCardNumber(state.draft.card.number) ?? state.cardLast4,
+        cardExpMonth: expiry.month,
+        cardExpYear: expiry.year,
+      }
 
       const payInput = {
         idempotencyKey,
@@ -481,6 +491,7 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
         acceptanceTerms,
         acceptance,
         delivery,
+        card,
       })
 
       if (result.isErr()) {

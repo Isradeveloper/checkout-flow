@@ -145,6 +145,9 @@ export const checkoutPaymentRepository: CheckoutPaymentPort = {
         .post<PayTransactionResponseDto>(`/transactions/${input.transactionUid}/pay`, {
           cardToken: input.cardToken.id,
           installments: input.installments,
+          ...(input.card?.cardLast4 ? { cardLast4: input.card.cardLast4 } : {}),
+          ...(input.card?.cardExpMonth != null ? { cardExpMonth: input.card.cardExpMonth } : {}),
+          ...(input.card?.cardExpYear != null ? { cardExpYear: input.card.cardExpYear } : {}),
           acceptanceToken: input.acceptance.acceptanceToken,
           acceptPersonalAuth: input.acceptance.acceptPersonalAuth,
           delivery: {

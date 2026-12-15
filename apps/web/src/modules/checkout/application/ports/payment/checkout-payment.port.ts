@@ -1,6 +1,6 @@
 import type { ResultAsync } from 'neverthrow'
 import type { AcceptancePayload } from '../../../domain/acceptance'
-import type { CardToken } from '../../../domain/card-token'
+import type { CardPayMetadata, CardToken } from '../../../domain/card-token'
 import type { CheckoutResult } from '../../../domain/checkout-result'
 import type { DeliveryDraft } from '../../../domain/delivery'
 import type { CheckoutPaymentError } from '../../../domain/errors/checkout.errors'
@@ -38,6 +38,7 @@ export type PayTransactionInput = {
   installments: number
   acceptance: AcceptancePayload
   delivery: DeliveryDraft
+  card?: CardPayMetadata
 }
 
 export interface CheckoutPaymentPort {
