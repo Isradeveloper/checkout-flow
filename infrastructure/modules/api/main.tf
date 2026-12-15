@@ -61,6 +61,9 @@ resource "aws_secretsmanager_secret_version" "api" {
     WOMPI_INTEGRITY_SECRET = ""
     WOMPI_EVENTS_SECRET    = ""
     WOMPI_BASE_URL         = ""
+    # Swagger public URL (proxy prefix included). Seeded from
+    # var.swagger_api_url; the live value wins (ignore_changes below).
+    SWAGGER_API_URL = var.swagger_api_url
   })
 
   lifecycle {
@@ -370,7 +373,7 @@ resource "aws_ecs_task_definition" "api" {
         { name = "PORT", value = tostring(var.port) },
       ]
       secrets = [
-        for key in ["DATABASE_URL", "PAYMENT_GATEWAY", "WOMPI_PRIVATE_KEY", "WOMPI_INTEGRITY_SECRET", "WOMPI_EVENTS_SECRET", "WOMPI_BASE_URL"] : {
+        for key in ["DATABASE_URL", "PAYMENT_GATEWAY", "WOMPI_PRIVATE_KEY", "WOMPI_INTEGRITY_SECRET", "WOMPI_EVENTS_SECRET", "WOMPI_BASE_URL", "SWAGGER_API_URL"] : {
           name      = key
           valueFrom = "${aws_secretsmanager_secret.api.arn}:${key}::"
         }

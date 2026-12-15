@@ -94,3 +94,9 @@ variable "health_check_path" {
   type        = string
   default     = "/health"
 }
+
+variable "swagger_api_url" {
+  description = "Public base URL the Swagger UI executes against (OpenAPI servers), proxy prefix included (e.g. https://<cloudfront-domain>/api). Seeded into Secrets Manager as SWAGGER_API_URL; empty falls back to http://localhost:3000 in-app."
+  type        = string
+  default     = ""
+}

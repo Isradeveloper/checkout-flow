@@ -20,7 +20,7 @@ Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable ad
 | 🌐 **Live Application** | `https://<cloudfront-distribution-domain>` *(see [§10.4](#104-initial-deployment-with-terraform) — `terraform output cloudfront_domain_name`)* |
 | 📦 **Repository** | [github.com/Isradeveloper/checkout-flow](https://github.com/Isradeveloper/checkout-flow) |
 | 🩺 **API Health Check** | `https://<cloudfront-distribution-domain>/api/health` → `{"status":"ok"}` |
-| 📚 **Swagger UI (Local)** | `http://localhost:3000/docs` *(disabled in production; see [§6.2](#62-swagger--openapi))* |
+| 📚 **Swagger UI** | `https://<cloudfront-distribution-domain>/api/docs` *(vía proxy `/api`; configurable con `SWAGGER_API_URL` — ver [§6.2](#62-swagger--openapi))* |
 
 > **Sandbox Environment:** All payment flows execute against the gateway's test environment—no real money is processed. Public keys are injected at build time, while private credentials reside strictly in **AWS Secrets Manager** (see [§7](#7-environment-variables) and [§10](#10-aws-infrastructure-terraform)).
 
@@ -480,7 +480,19 @@ erDiagram
 
 ### 6.2 Swagger / OpenAPI
 
-Interactive documentation is available locally at **`http://localhost:3000/docs`** (`Forma API v1.0`). In production (`NODE_ENV=production`), Swagger routes are intentionally unmounted in `main.ts` to minimize attack surface exposure.
+Interactive documentation is available locally at **`http://localhost:3000/docs`** (`Forma API v1.0`) and in production at **`https://<cloudfront-distribution-domain>/api/docs`** through the same-origin CloudFront proxy. The URL Swagger executes against is configurable with **`SWAGGER_API_URL`** (OpenAPI `servers`):
+
+```dotenv
+# apps/api/.env — public base URL (proxy prefix INCLUDED)
+SWAGGER_API_URL=https://<cloudfront-distribution-domain>/api
+```
+
+| `SWAGGER_API_URL` | OpenAPI `servers` | "Try it out" hits |
+| :--- | :--- | :--- |
+| *(unset)* | `http://localhost:3000` | Direct to Nest (local, no proxy) |
+| `https://<cloudfront-domain>/api` | that exact URL | `https://<cloudfront-domain>/api/products` → CloudFront strips `/api` → ALB → Nest |
+
+> **Why not `setGlobalPrefix('api')`:** the `/api` segment exists only at the edge (Vite dev proxy locally, CloudFront Function in production). A global prefix would also prefix `/health` and break the ALB target-group probe. The proxy is declared via `SWAGGER_API_URL` / OpenAPI `servers` instead. In production the value lives in **AWS Secrets Manager** (`checkout-flow-dev/api` → `SWAGGER_API_URL`, seeded by Terraform from the CloudFront domain + `/api`; see [§10.3](#103-compute--database-api-module)).
 
 ---
 
@@ -499,7 +511,8 @@ Templates are provided at `apps/api/.env.example` and `apps/web/.env.example`.
 | `WOMPI_EVENTS_SECRET` | Optional | Webhook event verification secret |
 | `WOMPI_BASE_URL` | If `wompi` | Sandbox API base URL (e.g., `https://<gateway-host>/v1`) |
 | `PORT` | Optional | HTTP server port (defaults to `3000`) |
-| `NODE_ENV` | Optional | Set to `production` to disable Swagger UI |
+| `NODE_ENV` | Optional | Runtime mode (`production` in ECS) |
+| `SWAGGER_API_URL` | Optional | Public base URL the Swagger UI executes against (proxy prefix included, e.g. `https://<cloudfront-domain>/api`). Unset: `http://localhost:3000`. In production it is injected from AWS Secrets Manager |
 
 > Startup configuration is strictly validated via **Joi** (`config.validation.ts`). Missing or invalid variables prevent the server from booting.
 
@@ -703,7 +716,7 @@ pnpm --filter @checkout-flow/validation run test # Shared validation library tes
 - **Zero Server-Side Card Exposure (Minimal PCI Scope):** Card numbers and CVVs are encrypted in the browser via JWE (`jose`) and exchanged directly with the payment gateway. Our API and database only ever receive opaque tokens and safe metadata (`last4`, expiry).
 - **Secrets & Identity Management:** Gateway private keys live exclusively in AWS Secrets Manager; GitHub Actions authenticates via federated OIDC roles with least-privilege IAM policies.
 - **Idempotency & Payload Integrity:** `POST /orders` requires a unique `Idempotency-Key` paired with a SHA-256 `request_hash` to block duplicate charges or payload tampering. Outbound charges are signed with SHA-256 integrity hashes.
-- **Network Isolation & Edge Hardening:** Private S3 origin via CloudFront OAC, strict security group chaining (`ALB → ECS → Aurora`), encrypted storage at rest, HTTPS redirection, HSTS (`preload`), `X-Frame-Options: DENY`, `nosniff`, and disabled Swagger routes in production.
+- **Network Isolation & Edge Hardening:** Private S3 origin via CloudFront OAC, strict security group chaining (`ALB → ECS → Aurora`), encrypted storage at rest, HTTPS redirection, HSTS (`preload`), `X-Frame-Options: DENY`, `nosniff`, and the Swagger UI executed against `SWAGGER_API_URL` (public URL via the `/api` proxy; unset → localhost).
 
 ---
 
