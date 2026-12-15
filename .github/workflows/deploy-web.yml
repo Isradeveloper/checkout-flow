@@ -37,7 +37,7 @@ env:
   # Bucket lives in us-east-2 (created from the console; the org SCP denies
   # s3:CreateBucket to the CLI identity). CloudFront itself is global.
   AWS_REGION: us-east-2
-  NODE_VERSION: '22'
+  NODE_VERSION: '26'
 
 jobs:
   # ── 1. Tests ──────────────────────────────────────────────────────────────
