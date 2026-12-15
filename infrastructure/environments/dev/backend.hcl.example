@@ -1,0 +1,17 @@
+# Copy to backend.hcl (git-ignored), create the bucket first, then:
+#   terraform init -backend-config=backend.hcl
+#
+# Bootstrap (one time):
+#   aws s3api create-bucket --bucket checkout-flow-tfstate --region us-east-1
+#   aws s3api put-bucket-versioning --bucket checkout-flow-tfstate \
+#     --versioning-configuration Status=Enabled
+#
+# State locking uses S3 native lockfiles (no DynamoDB needed). On Terraform
+# < 1.10 swap `use_lockfile = true` for:
+#   dynamodb_table = "checkout-flow-tfstate-locks"
+
+bucket       = "checkout-flow-tfstate"
+key          = "dev/frontend.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true

@@ -1,0 +1,155 @@
+# Pipeline: tests first, deploy after (one workflow, two jobs).
+#
+#  1. `test` job    → Vitest in apps/web. If it fails, the pipeline stops.
+#  2. `deploy` job  → `needs: test`, runs only if the tests passed.
+#     Build (build-only, no vue-tsc) → S3 sync → CloudFront invalidation.
+#
+# Deploy auth: GitHub OIDC → AWS IAM role (no long-lived keys).
+#   Role: `checkout-flow-dev-github-deploy` (see modules/github-deploy/).
+#   Repo variables (Settings → Secrets and variables → Actions → Variables):
+#     AWS_DEPLOY_ROLE_ARN, WEB_BUCKET, CF_DISTRIBUTION_ID (+ optional
+#     VITE_WOMPI_PUBLIC_KEY, public: it is embedded in the JS bundle).
+
+name: Deploy web (S3 + CloudFront)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+# Never run two pipelines at once on the same ref; let the newest win.
+concurrency:
+  group: deploy-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Bucket lives in us-east-2 (created from the console; the org SCP denies
+  # s3:CreateBucket to the CLI identity). CloudFront itself is global.
+  AWS_REGION: us-east-2
+  NODE_VERSION: '22'
+
+jobs:
+  # ── 1. Tests ──────────────────────────────────────────────────────────────
+  test:
+    name: Vitest (apps/web)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        run: pnpm --filter web run test:coverage
+
+  # ── 2. Deploy (only if the tests passed) ──────────────────────────────────
+  deploy:
+    name: Build & publish SPA
+    needs: test
+    runs-on: ubuntu-latest
+    environment: Test
+    permissions:
+      id-token: write   # required for OIDC → AWS
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check deploy variables
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          WEB_BUCKET: ${{ vars.WEB_BUCKET }}
+          CF_DISTRIBUTION_ID: ${{ vars.CF_DISTRIBUTION_ID }}
+        run: |
+          missing=""
+          [ -z "$AWS_DEPLOY_ROLE_ARN" ] && missing="AWS_DEPLOY_ROLE_ARN"
+          [ -z "$WEB_BUCKET" ] && missing="${missing:+$missing, }WEB_BUCKET"
+          [ -z "$CF_DISTRIBUTION_ID" ] && missing="${missing:+$missing, }CF_DISTRIBUTION_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repo variables: $missing (Settings → Secrets and variables → Actions → Variables)."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Show assumed identity
+        run: aws sts get-caller-identity
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web (build-only, no type-check)
+        # `build-only` = plain `vite build` (skips `vue-tsc`, which fails on
+        # Vuex types in the specs). Type-check runs separately in CI.
+        run: pnpm --filter web run build-only
+        env:
+          # All come from repo Variables (Settings → Secrets and variables →
+          # Actions → Variables). They are public: embedded in the JS bundle.
+          VITE_WOMPI_PUBLIC_KEY: ${{ vars.VITE_WOMPI_PUBLIC_KEY }}
+          # Empty = same-origin relative paths via CloudFront (/api, /wompi-api).
+          # Only local dev needs VITE_API_BASE_URL / VITE_WOMPI_BASE_URL.
+          VITE_API_BASE_URL: ''
+          VITE_WOMPI_BASE_URL: ''
+
+      - name: Sync static assets (immutable, 1y cache)
+        run: |
+          aws s3 sync apps/web/dist/assets/ "s3://${{ vars.WEB_BUCKET }}/assets/" \
+            --delete \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Sync index.html & root files (no-cache)
+        run: |
+          aws s3 sync apps/web/dist/ "s3://${{ vars.WEB_BUCKET }}/" \
+            --delete \
+            --exclude "assets/*" \
+            --cache-control "public,max-age=0,must-revalidate"
+
+      - name: Invalidate CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.CF_DISTRIBUTION_ID }}" \
+            --paths "/*"
+
+      - name: Summary
+        run: |
+          echo "Deployed ${{ github.sha }} to s3://${{ vars.WEB_BUCKET }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "CloudFront distribution: ${{ vars.CF_DISTRIBUTION_ID }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "URL: https://d1byyzvcrtkfci.cloudfront.net" >> "$GITHUB_STEP_SUMMARY"
