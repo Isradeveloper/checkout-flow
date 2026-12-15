@@ -82,6 +82,25 @@ describe('PlaceOrderAndPayUseCase', () => {
     expect(checkoutPayment.payTransaction).not.toHaveBeenCalled()
   })
 
+  it('forwards masked card metadata to the payment port', async () => {
+    const { checkoutPayment, useCase } = setup()
+
+    const result = await useCase.pay({
+      transactionUid: 'tx1',
+      cardToken: TOKEN,
+      installments: 1,
+      acceptanceTerms: TERMS,
+      acceptance: { endUserPolicy: true, personalDataAuth: true },
+      delivery: DELIVERY,
+      card: { cardLast4: '4242', cardExpMonth: 12, cardExpYear: 2030 },
+    })
+
+    expect(result.isOk()).toBe(true)
+    const input = checkoutPayment.payTransaction.mock.calls[0]?.[0]
+    if (!input) throw new Error('payTransaction was not called')
+    expect(input.card).toEqual({ cardLast4: '4242', cardExpMonth: 12, cardExpYear: 2030 })
+  })
+
   it('charges with the token and provider acceptance tokens only, never card fields', async () => {
     const { checkoutPayment, useCase } = setup()
 
@@ -99,7 +118,7 @@ describe('PlaceOrderAndPayUseCase', () => {
     if (!input) throw new Error('payTransaction was not called')
 
     expect(Object.keys(input).sort()).toEqual(
-      ['acceptance', 'cardToken', 'delivery', 'installments', 'transactionUid'].sort(),
+      ['acceptance', 'card', 'cardToken', 'delivery', 'installments', 'transactionUid'].sort(),
     )
     expect(input.cardToken).toEqual(TOKEN)
     expect(input.installments).toBe(3)

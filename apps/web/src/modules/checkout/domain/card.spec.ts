@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { fromPersistedCardDraft, toPersistedCardDraft } from './card'
+import { fromPersistedCardDraft, parseCardExpiry, toPersistedCardDraft } from './card'
+
+describe('parseCardExpiry', () => {
+  it('parses MM/YY into month and full year', () => {
+    expect(parseCardExpiry('12/30')).toEqual({ month: 12, year: 2030 })
+    expect(parseCardExpiry('01/26')).toEqual({ month: 1, year: 2026 })
+  })
+
+  it('returns nulls for incomplete or invalid expiry', () => {
+    expect(parseCardExpiry('')).toEqual({ month: null, year: null })
+    expect(parseCardExpiry('1/')).toEqual({ month: null, year: null })
+    expect(parseCardExpiry('13/30')).toEqual({ month: null, year: null })
+  })
+})
 
 describe('persisted card draft helpers', () => {
   it('keeps holder/expiry, last4 and brand, never the PAN or CVV', () => {

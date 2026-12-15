@@ -32,6 +32,7 @@ describe('checkoutPaymentRepository', () => {
         acceptanceToken: 'acceptance-token',
         acceptPersonalAuth: 'personal-auth-token',
       },
+      card: { cardLast4: '1111', cardExpMonth: 12, cardExpYear: 2030 },
       delivery: {
         firstName: 'Ada',
         lastName: 'Lovelace',
@@ -55,6 +56,9 @@ describe('checkoutPaymentRepository', () => {
     expect(body).toMatchObject({
       cardToken: 'tok_stub_approved',
       installments: 3,
+      cardLast4: '1111',
+      cardExpMonth: 12,
+      cardExpYear: 2030,
       acceptanceToken: 'acceptance-token',
       acceptPersonalAuth: 'personal-auth-token',
     })
