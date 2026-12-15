@@ -21,7 +21,8 @@ const store = useStore()
 const isOpen = computed({
   get: () => store.state.checkout.isModalOpen as boolean,
   set: (value: boolean) => {
-    if (!value) store.dispatch('checkout/closeModal')
+    // While tokenizing, the modal must not be dismissed (X / Escape / overlay).
+    if (!value && !isTokenizingCard.value) store.dispatch('checkout/closeModal')
   },
 })
 
@@ -61,8 +62,24 @@ function finish() {
     v-model:open="isOpen"
     title="Pay with credit card"
     :description="description"
+    :prevent-close="isTokenizingCard"
     class="sm:max-w-xl"
   >
+    <div
+      v-if="isTokenizingCard"
+      class="mb-4 flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+      role="status"
+      aria-live="polite"
+    >
+      <span
+        class="size-5 shrink-0 animate-spin rounded-full border-2 border-amber-500/30 border-t-amber-600 dark:border-t-amber-400"
+        aria-hidden="true"
+      />
+      <p class="text-sm text-amber-900 dark:text-amber-200">
+        Validating your card, please don't close this window…
+      </p>
+    </div>
+
     <AppWizard :step="formStep" :steps="FORM_STEPS" aria-label="Checkout steps">
       <template #delivery>
         <CheckoutDeliveryForm />
@@ -78,6 +95,7 @@ function finish() {
         :steps="FORM_STEPS"
         :can-advance="canAdvance"
         :can-finish="canContinue && !isTokenizingCard"
+        :cancel-disabled="isTokenizingCard"
         :finish-label="finishLabel"
         cancel-label="Close"
         @next="goNext"

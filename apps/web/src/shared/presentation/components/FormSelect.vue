@@ -34,11 +34,13 @@ const props = withDefaults(
     optional?: boolean
     placeholder?: string
     searchPlaceholder?: string
+    disabled?: boolean
     class?: HTMLAttributes['class']
   }>(),
   {
     required: false,
     optional: false,
+    disabled: false,
     placeholder: 'Select…',
     searchPlaceholder: 'Search…',
   },
@@ -84,6 +86,7 @@ function onOpenChange(open: boolean) {
     <Combobox
       v-model="selectedOption"
       by="value"
+      :disabled="disabled"
       @update:open="onOpenChange"
     >
       <ComboboxAnchor as-child>
@@ -93,6 +96,7 @@ function onOpenChange(open: boolean) {
             type="button"
             variant="outline"
             role="combobox"
+            :disabled="disabled"
             :aria-invalid="hasError"
             :aria-describedby="hasError ? errorId : undefined"
             :class="cn(
