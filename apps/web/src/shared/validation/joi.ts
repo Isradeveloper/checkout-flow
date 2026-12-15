@@ -1,6 +1,6 @@
 import {
-  PHONE_E164_SPACED_MESSAGE,
-  PHONE_E164_SPACED_PATTERN,
+  PHONE_E164_MESSAGE,
+  PHONE_E164_PATTERN,
 } from '@checkout-flow/validation'
 import Joi from 'joi'
 import { DIGITS_OR_EMPTY_PATTERN } from '@checkout-flow/validation'
@@ -41,9 +41,9 @@ export const requiredEmail = (label = 'Email') =>
 
 export const requiredPhone = (label = 'Phone') =>
   requiredText(label)
-    .pattern(PHONE_E164_SPACED_PATTERN)
+    .pattern(PHONE_E164_PATTERN)
     .messages({
-      'string.pattern.base': PHONE_E164_SPACED_MESSAGE,
+      'string.pattern.base': PHONE_E164_MESSAGE,
     })
 
 export type FieldErrors<TField extends string = string> = Partial<Record<TField, string>>

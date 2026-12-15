@@ -23,7 +23,7 @@ describe('buildRequestHash', () => {
     firstName: 'Ana',
     lastName: 'Perez',
     email: ' Ana@Mail.com ',
-    phone: '+57 3001234567',
+    phone: '+573001234567',
     identificationTypeCode: 'CC',
     identificationNumber: ' 123 ',
   };

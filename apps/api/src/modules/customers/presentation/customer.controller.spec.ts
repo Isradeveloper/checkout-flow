@@ -10,7 +10,7 @@ describe('CustomerController', () => {
       firstName: 'Ana',
       lastName: 'Perez',
       email: 'ana@mail.com',
-      phone: '+57 3001234567',
+      phone: '+573001234567',
       identificationTypeId: 1,
       identificationNumber: '123',
       createdAt: new Date('2026-01-01'),
@@ -23,7 +23,7 @@ describe('CustomerController', () => {
       firstName: 'Ana',
       lastName: 'Perez',
       email: 'ana@mail.com',
-      phone: '+57 3001234567',
+      phone: '+573001234567',
       identificationTypeCode: 'CC',
       identificationNumber: ' 123 ',
     } as never);
@@ -33,7 +33,7 @@ describe('CustomerController', () => {
       firstName: 'Ana',
       lastName: 'Perez',
       email: 'ana@mail.com',
-      phone: '+57 3001234567',
+      phone: '+573001234567',
       identificationTypeCode: 'CC',
       identificationNumber: '123',
     });

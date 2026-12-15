@@ -1,7 +1,7 @@
 import { IdentificationTypeCode } from '@checkout-flow/catalog';
 import {
-  PHONE_E164_SPACED_MESSAGE,
-  PHONE_E164_SPACED_PATTERN,
+  PHONE_E164_MESSAGE,
+  PHONE_E164_PATTERN,
 } from '@checkout-flow/validation';
 import {
   IsEmail,
@@ -44,15 +44,15 @@ export class PayTransactionDeliveryDto {
   email: string;
 
   @ApiProperty({
-    example: '+57 3001234567',
+    example: '+573001234567',
     maxLength: 30,
-    description: 'Phone number in E.164 format with spaces (e.g. +57 3001234567).',
+    description: 'Phone number in E.164 format without spaces (e.g. +573001234567).',
   })
   @IsString()
   @Trim()
   @IsNotEmpty()
-  @Matches(PHONE_E164_SPACED_PATTERN, {
-    message: PHONE_E164_SPACED_MESSAGE,
+  @Matches(PHONE_E164_PATTERN, {
+    message: PHONE_E164_MESSAGE,
   })
   @MaxLength(30)
   phone: string;

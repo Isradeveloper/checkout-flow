@@ -11,7 +11,7 @@ const delivery = {
   firstName: 'Ana',
   lastName: 'Perez',
   email: 'ana@mail.com',
-  phone: '+57 3001234567',
+  phone: '+573001234567',
   identificationTypeCode: 'CC',
   identificationNumber: '123',
   address: 'Calle 1',

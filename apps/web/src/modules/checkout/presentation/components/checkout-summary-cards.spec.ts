@@ -15,7 +15,7 @@ const delivery = {
   identificationTypeCode: 'CC',
   identificationNumber: '1234567890',
   email: 'ada@example.com',
-  phone: '+57 3001234567',
+  phone: '+573001234567',
   address: 'Calle 1',
   city: 'Bogotá',
   country: 'CO',

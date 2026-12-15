@@ -10,7 +10,7 @@ function validDraft() {
     firstName: 'Ada',
     lastName: 'Lovelace',
     email: 'ada@example.com',
-    phone: '+57 3001234567',
+    phone: '+573001234567',
     identificationTypeCode: 'CC',
     identificationNumber: '1234567890',
     address: 'Calle 1 #2-3',
@@ -70,7 +70,7 @@ describe('ValidateDeliveryDraftUseCase', () => {
     })
     expect(result.isErr()).toBe(true)
     expect(result._unsafeUnwrapErr().fieldErrors.phone).toBe(
-      'Use format +code number (e.g. +57 3001234567)',
+      'Use format +code number without spaces (e.g. +573001234567)',
     )
   })
 
