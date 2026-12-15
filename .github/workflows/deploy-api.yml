@@ -1,0 +1,148 @@
+# Pipeline: tests first, deploy after (one workflow, two jobs).
+#
+#  1. `test` job    → Vitest in apps/api. If it fails, the pipeline stops.
+#  2. `deploy` job  → `needs: test`, runs only if the tests passed.
+#     Build the API Docker image → push to ECR → roll the ECS service.
+#
+# Auth: GitHub OIDC → AWS IAM role (no long-lived keys).
+#   Role: `checkout-flow-dev-github-deploy` (see infrastructure/modules/github-deploy/).
+#   Repo variables (Settings → Secrets and variables → Actions → Variables):
+#     AWS_DEPLOY_ROLE_ARN, API_ECR_REPOSITORY, ECS_CLUSTER, ECS_SERVICE
+#   The role needs ECR push + ECS describe/update rights (see the
+#   github-deploy module README).
+
+name: Deploy API (ECS)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-2
+  NODE_VERSION: '22'
+
+jobs:
+  # ── 1. Tests ──────────────────────────────────────────────────────────────
+  test:
+    name: Vitest (apps/api)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter api exec prisma generate --schema prisma/schema.prisma
+
+      - name: Unit tests
+        env:
+          # Dummy values: unit tests mock Prisma; they only satisfy the
+          # import-time Joi validation in config.validation.ts (see
+          # apps/api/test-setup.ts for the local equivalent).
+          DATABASE_URL: postgresql://test:test@localhost:5432/checkout_flow_test?schema=public&sslmode=disable
+          PAYMENT_GATEWAY: stub
+        run: pnpm --filter api run test
+
+  # ── 2. Deploy (only if the tests passed) ──────────────────────────────────
+  deploy:
+    name: Build image & publish
+    needs: test
+    runs-on: ubuntu-latest
+    environment: Test
+    permissions:
+      id-token: write   # required for OIDC → AWS
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check deploy variables
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          API_ECR_REPOSITORY: ${{ vars.API_ECR_REPOSITORY }}
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+        run: |
+          missing=""
+          [ -z "$AWS_DEPLOY_ROLE_ARN" ] && missing="AWS_DEPLOY_ROLE_ARN"
+          [ -z "$API_ECR_REPOSITORY" ] && missing="${missing:+$missing, }API_ECR_REPOSITORY"
+          [ -z "$ECS_CLUSTER" ] && missing="${missing:+$missing, }ECS_CLUSTER"
+          [ -z "$ECS_SERVICE" ] && missing="${missing:+$missing, }ECS_SERVICE"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repo variables: $missing (Settings → Secrets and variables → Actions → Variables)."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Show assumed identity
+        run: aws sts get-caller-identity
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push image to Amazon ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          API_ECR_REPOSITORY: ${{ vars.API_ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -f apps/api/Dockerfile -t "$ECR_REGISTRY/$API_ECR_REPOSITORY:$IMAGE_TAG" .
+          docker push "$ECR_REGISTRY/$API_ECR_REPOSITORY:$IMAGE_TAG"
+          docker tag "$ECR_REGISTRY/$API_ECR_REPOSITORY:$IMAGE_TAG" "$ECR_REGISTRY/$API_ECR_REPOSITORY:latest"
+          docker push "$ECR_REGISTRY/$API_ECR_REPOSITORY:latest"
+
+      - name: Roll the ECS service to the new image
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+          IMAGE_TAG: ${{ github.sha }}
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          API_ECR_REPOSITORY: ${{ vars.API_ECR_REPOSITORY }}
+        run: |
+          TASK_DEF=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].taskDefinition' --output text)
+          NEW_DEF=$(aws ecs describe-task-definition --task-definition "$TASK_DEF" --query 'taskDefinition' --output json \
+            | jq --arg img "$ECR_REGISTRY/$API_ECR_REPOSITORY:$IMAGE_TAG" '.containerDefinitions[0].image = $img | del(.taskDefinitionArn, .revision, .status, .registeredAt, .registeredBy, .compatibilities, .requiresAttributes)')
+          NEW_ARN=$(aws ecs register-task-definition --cli-input-json "$NEW_DEF" --query 'taskDefinition.taskDefinitionArn' --output text)
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" --force-new-deployment
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          echo "ECS service rolled to $NEW_ARN"
+
+      - name: Summary
+        run: |
+          echo "Pushed API image ${{ github.sha }} to ${{ vars.API_ECR_REPOSITORY }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "ECS service ${{ vars.ECS_SERVICE }} now runs the new image." >> "$GITHUB_STEP_SUMMARY"

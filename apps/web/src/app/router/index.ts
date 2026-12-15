@@ -19,6 +19,10 @@ const router = createRouter({
       name: 'product-detail',
       component: ProductDetailPage,
     },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: { name: 'store' },
+    },
   ],
   scrollBehavior(to: RouteLocationNormalized) {
     if (to.hash) {

@@ -18,6 +18,7 @@
   },
   "scripts": {
     "build": "nest build",
+    "dev": "pnpm run start:dev",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.{ts,json}\" \"test/**/*.{ts,json}\" \"prisma/**/*.ts\" \"*.{ts,json,md}\"",
     "start": "NODE_OPTIONS='--import tsx' nest start",

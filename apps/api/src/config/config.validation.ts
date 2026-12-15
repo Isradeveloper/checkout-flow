@@ -4,7 +4,13 @@ import {
   type PaymentGatewayMode as PaymentGatewayModeType,
 } from './payment.config.js';
 
-process.loadEnvFile();
+// Local dev loads variables from a `.env` file; in Docker/ECS they
+// come from the process environment, so a missing file must not crash boot.
+try {
+  process.loadEnvFile();
+} catch {
+  // No .env file — rely on process.env (container / App Runner secrets).
+}
 
 export const envValidationSchema = Joi.object({
   DATABASE_URL: Joi.string().uri().required(),
