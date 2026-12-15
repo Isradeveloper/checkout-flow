@@ -6,8 +6,13 @@ import type {
 import type { OrderError } from '../../../domain/errors/index.js';
 import type {
   CreatePendingOrderResponse,
+  OrderDetailResponse,
   PayTransactionResponse,
+  TransactionDetailResponse,
 } from '../../../domain/responses/index.js';
+import type { PaginatedResult } from '../../../../common/domain/types/index.js';
+import type { ListPaidOrdersCommand } from '../../commands/index.js';
+import type { Order } from '../../../domain/entities/order.entity.js';
 import type {
   ClaimPaymentAttemptResult,
   PayableTransaction,
@@ -42,6 +47,18 @@ export abstract class OrderRepositoryPort {
   abstract finalizePayment(
     command: FinalizePaymentCommand,
   ): ResultAsync<PayTransactionResponse, OrderError>;
+
+  abstract findDetailByUid(
+    orderUid: string,
+  ): ResultAsync<OrderDetailResponse | null, OrderError>;
+
+  abstract findTransactionDetailByUid(
+    transactionUid: string,
+  ): ResultAsync<TransactionDetailResponse | null, OrderError>;
+
+  abstract findPaid(
+    command: ListPaidOrdersCommand,
+  ): ResultAsync<PaginatedResult<Order>, OrderError>;
 }
 
 export const ORDER_REPOSITORY_PORT = 'ORDER_REPOSITORY_PORT';

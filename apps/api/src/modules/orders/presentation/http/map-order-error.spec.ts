@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   InternalServerErrorException,
   NotFoundException,
@@ -6,8 +7,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   OrderErrorCode,
+  invalidOrderPagination,
   idempotencyKeyReused,
   orderItemsInvalid,
+  orderNotFound,
   orderPersistenceFailed,
   orderStatusNotFound,
   paymentProviderNotFound,
@@ -36,6 +39,17 @@ describe('mapOrderErrorToHttp', () => {
 
   it('TRANSACTION_NOT_FOUND -> 404', () => {
     expect(mapOrderErrorToHttp(transactionNotFound())).toBeInstanceOf(NotFoundException);
+  });
+
+  it('ORDER_NOT_FOUND -> 404', () => {
+    const error = mapOrderErrorToHttp(orderNotFound());
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(error.getResponse()).toMatchObject({ code: OrderErrorCode.ORDER_NOT_FOUND });
+  });
+
+  it('INVALID_PAGINATION -> 400', () => {
+    const error = mapOrderErrorToHttp(invalidOrderPagination());
+    expect(error).toBeInstanceOf(BadRequestException);
   });
 
   it('TRANSACTION_NOT_PAYABLE -> 409', () => {

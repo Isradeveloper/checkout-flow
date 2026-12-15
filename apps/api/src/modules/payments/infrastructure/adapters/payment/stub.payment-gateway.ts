@@ -25,6 +25,9 @@ export class StubPaymentGateway extends PaymentGatewayPort {
         status: TransactionStatusCode.APPROVED,
         providerRef,
         message: 'Payment approved (stub)',
+        cardLast4: '4242',
+        cardExpMonth: 12,
+        cardExpYear: 2030,
       });
     }
 
@@ -33,6 +36,9 @@ export class StubPaymentGateway extends PaymentGatewayPort {
         status: TransactionStatusCode.DECLINED,
         providerRef,
         message: 'Payment declined (stub)',
+        cardLast4: '4242',
+        cardExpMonth: 12,
+        cardExpYear: 2030,
       });
     }
 
@@ -40,6 +46,9 @@ export class StubPaymentGateway extends PaymentGatewayPort {
       status: TransactionStatusCode.DECLINED,
       providerRef,
       message: 'Payment declined (stub: unknown test token)',
+      cardLast4: '0002',
+      cardExpMonth: 12,
+      cardExpYear: 2030,
     });
   }
 }

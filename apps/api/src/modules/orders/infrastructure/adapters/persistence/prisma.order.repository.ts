@@ -9,8 +9,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ResultAsync } from 'neverthrow';
 import type {
   DbClient,
+  PaginatedResult,
   TransactionClient,
 } from '../../../../common/domain/types/index.js';
+import {
+  buildPaginatedResult,
+  normalizePaginationQuery,
+} from '../../../../common/domain/types/pagination.js';
 import { isPrismaException } from '../../../../common/infrastructure/prisma/is-prisma-exception.js';
 import { upsertCustomerByIdentification } from '../../../../customers/infrastructure/adapters/persistence/transactions/upsert-customer-by-identification.js';
 import { reserveProductStock } from '../../../../products/infrastructure/adapters/persistence/transactions/stock-reservation.js';
@@ -26,6 +31,7 @@ import { releaseExpiredPendingReservations } from './transactions/release-expire
 import { releaseOrderItemReservations } from './transactions/release-order-item-reservations.js';
 import type {
   FinalizePaymentCommand,
+  ListPaidOrdersCommand,
   PersistPendingOrderCommand,
 } from '../../../application/commands/index.js';
 import { OrderRepositoryPort } from '../../../application/ports/persistence/order.repository.port.js';
@@ -59,12 +65,21 @@ import type {
 import { buildOrderNumber } from '../../../domain/utils/build-order-number.js';
 import { pricesEqual } from '../../../domain/utils/prices-equal.js';
 import {
+  mapPrismaCustomerToOrderCustomer,
+  mapPrismaDeliveryToDomain,
   mapPrismaOrderToDomain,
   mapPrismaPaymentToDomain,
+  mapPrismaPaymentWithTransactionsToDomain,
   mapPrismaTransactionToDomain,
   mapPrismaTransactionWithPaymentToPayable,
+  type PrismaCustomerWithIdentificationType,
   type PrismaTransactionWithPayment,
 } from './mappers/order.mapper.js';
+import type { Order } from '../../../domain/entities/order.entity.js';
+import type {
+  OrderDetailResponse,
+  TransactionDetailResponse,
+} from '../../../domain/responses/index.js';
 
 const orderInclude = {
   orderStatus: true,
@@ -75,6 +90,27 @@ const orderInclude = {
       },
     },
   },
+} as const;
+
+const orderDetailInclude = {
+  ...orderInclude,
+  customer: {
+    include: {
+      identificationType: true,
+    },
+  },
+  payment: {
+    include: {
+      transactions: {
+        orderBy: { createdAt: 'desc' as const },
+        include: {
+          transactionStatus: true,
+          paymentProvider: true,
+        },
+      },
+    },
+  },
+  delivery: true,
 } as const;
 
 const transactionInclude = {
@@ -181,6 +217,116 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       this.persistPaymentFinalization(command),
       (cause) => this.mapPersistenceError(cause),
     );
+  }
+
+  findDetailByUid(
+    orderUid: string,
+  ): ResultAsync<OrderDetailResponse | null, OrderError> {
+    return ResultAsync.fromPromise(
+      this.loadOrderDetail(orderUid),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
+  findTransactionDetailByUid(
+    transactionUid: string,
+  ): ResultAsync<TransactionDetailResponse | null, OrderError> {
+    return ResultAsync.fromPromise(
+      this.loadTransactionDetail(transactionUid),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
+  findPaid(
+    command: ListPaidOrdersCommand,
+  ): ResultAsync<PaginatedResult<Order>, OrderError> {
+    return ResultAsync.fromPromise(
+      this.loadPaidOrders(command),
+      (cause) => this.mapPersistenceError(cause),
+    );
+  }
+
+  private async loadOrderDetail(
+    orderUid: string,
+  ): Promise<OrderDetailResponse | null> {
+    const existing = await this.prisma.order.findUnique({
+      where: { uid: orderUid },
+      include: orderDetailInclude,
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    return {
+      order: mapPrismaOrderToDomain(existing),
+      customer: mapPrismaCustomerToOrderCustomer(
+        existing.customer as PrismaCustomerWithIdentificationType,
+      ),
+      payment: existing.payment
+        ? mapPrismaPaymentWithTransactionsToDomain(existing.payment)
+        : null,
+      delivery: existing.delivery
+        ? mapPrismaDeliveryToDomain(existing.delivery)
+        : null,
+    };
+  }
+
+  private async loadTransactionDetail(
+    transactionUid: string,
+  ): Promise<TransactionDetailResponse | null> {
+    const existing = await this.prisma.transaction.findUnique({
+      where: { uid: transactionUid },
+      include: transactionInclude,
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    const mapped = mapPrismaTransactionWithPaymentToPayable(
+      existing as PrismaTransactionWithPayment,
+    );
+
+    return {
+      order: mapped.order,
+      payment: mapped.payment,
+      transaction: mapped.transaction,
+    };
+  }
+
+  private async loadPaidOrders(
+    command: ListPaidOrdersCommand,
+  ): Promise<PaginatedResult<Order>> {
+    const { page, pageSize } = normalizePaginationQuery(command);
+
+    const paidStatus = await this.prisma.orderStatus.findUnique({
+      where: { code: OrderStatusCode.PAID },
+    });
+
+    if (!paidStatus) {
+      throw orderStatusNotFound();
+    }
+
+    const where = { orderStatusId: paidStatus.id };
+
+    const [orders, totalItems] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        include: orderInclude,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return buildPaginatedResult({
+      items: orders.map(mapPrismaOrderToDomain),
+      page,
+      pageSize,
+      totalItems,
+    });
   }
 
   private async loadPayableTransaction(

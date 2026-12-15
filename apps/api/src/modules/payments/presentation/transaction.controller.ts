@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -24,19 +25,49 @@ import {
   ValidationErrorResponseDto,
 } from '../../common/presentation/http/dtos/error-response.dto.js';
 import { unwrapResult } from '../../common/presentation/http/unwrap-result.js';
-import { PayTransactionUseCase } from '../application/use-cases/index.js';
+import {
+  FindTransactionDetailByUidUseCase,
+  PayTransactionUseCase,
+} from '../application/use-cases/index.js';
 import { PayTransactionDto } from './dtos/index.js';
 import { PayTransactionResponseDto } from './dtos/pay-transaction-response.dto.js';
+import { TransactionDetailResponseDto } from './dtos/transaction-detail-response.dto.js';
+import { mapFindTransactionDetailErrorToHttp } from './http/map-find-transaction-detail-error.js';
 import { mapPayErrorToHttp } from './http/map-payment-error.js';
 import {
   toPayTransactionCommand,
   toPayTransactionResponse,
 } from './mappers/pay-transaction.mapper.js';
+import { toTransactionDetailResponse } from './mappers/transaction-detail-response.mapper.js';
 
 @ApiTags('Payments')
 @Controller('transactions')
 export class TransactionController {
-  constructor(private readonly payTransactionUseCase: PayTransactionUseCase) {}
+  constructor(
+    private readonly payTransactionUseCase: PayTransactionUseCase,
+    private readonly findTransactionDetailByUidUseCase: FindTransactionDetailByUidUseCase,
+  ) {}
+
+  @Get(':uid')
+  @ApiOperation({
+    summary: 'Get transaction detail by UID',
+    description:
+      'Returns the transaction with its payment and linked order, so callers can verify status, provider reference and masked card data.',
+  })
+  @ApiParam({
+    name: 'uid',
+    format: 'uuid',
+    description: 'UID of the transaction to fetch.',
+  })
+  @ApiOkResponse({ type: TransactionDetailResponseDto })
+  @ApiBadRequestResponse({ type: NestErrorResponseDto })
+  @ApiNotFoundResponse({ type: DomainCodedErrorResponseDto })
+  async findByUid(@Param('uid', ParseUUIDPipe) uid: string) {
+    const result = await this.findTransactionDetailByUidUseCase.execute(uid);
+    return toTransactionDetailResponse(
+      unwrapResult(result, mapFindTransactionDetailErrorToHttp),
+    );
+  }
 
   @Post(':uid/pay')
   @HttpCode(HttpStatus.OK)

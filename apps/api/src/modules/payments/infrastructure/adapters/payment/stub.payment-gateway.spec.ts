@@ -29,6 +29,9 @@ describe('StubPaymentGateway', () => {
         TransactionStatusCode.APPROVED,
       );
       expect(result.value.providerRef).toMatch(/^stub_/);
+      expect(result.value.cardLast4).toBe('4242');
+      expect(result.value.cardExpMonth).toBe(12);
+      expect(result.value.cardExpYear).toBe(2030);
     }
   });
 

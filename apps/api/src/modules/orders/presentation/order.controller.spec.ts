@@ -41,7 +41,7 @@ const makeRes = () => {
 describe('OrderController.createPending', () => {
   it('returns 201 on first creation', async () => {
     const useCase = { execute: vi.fn().mockReturnValue(okAsync(pendingResult(false))) };
-    const controller = new OrderController(useCase as never);
+    const controller = new OrderController(useCase as never, {} as never, {} as never);
     const { res, status } = makeRes();
 
     const result = await controller.createPending(dto as never, 'idem-1', res);
@@ -57,7 +57,7 @@ describe('OrderController.createPending', () => {
 
   it('returns 200 on replay', async () => {
     const useCase = { execute: vi.fn().mockReturnValue(okAsync(pendingResult(true))) };
-    const controller = new OrderController(useCase as never);
+    const controller = new OrderController(useCase as never, {} as never, {} as never);
     const { res, status } = makeRes();
 
     await controller.createPending(dto as never, 'idem-1', res);
@@ -67,7 +67,7 @@ describe('OrderController.createPending', () => {
 
   it('trims the idempotency key header', async () => {
     const useCase = { execute: vi.fn().mockReturnValue(okAsync(pendingResult(false))) };
-    const controller = new OrderController(useCase as never);
+    const controller = new OrderController(useCase as never, {} as never, {} as never);
     const { res } = makeRes();
 
     await controller.createPending(dto as never, '  idem-1  ', res);
@@ -79,7 +79,7 @@ describe('OrderController.createPending', () => {
 
   it.each([undefined, '', '   '])('rejects missing idempotency key (%o)', async (key) => {
     const useCase = { execute: vi.fn() };
-    const controller = new OrderController(useCase as never);
+    const controller = new OrderController(useCase as never, {} as never, {} as never);
     const { res } = makeRes();
 
     await expect(controller.createPending(dto as never, key, res)).rejects.toBeInstanceOf(
@@ -92,7 +92,7 @@ describe('OrderController.createPending', () => {
     const useCase = {
       execute: vi.fn().mockReturnValue(errAsync(orderPersistenceFailed())),
     };
-    const controller = new OrderController(useCase as never);
+    const controller = new OrderController(useCase as never, {} as never, {} as never);
     const { res } = makeRes();
 
     await expect(controller.createPending(dto as never, 'idem-1', res)).rejects.toThrow(

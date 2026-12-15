@@ -32,6 +32,34 @@ describe('mapChargeToFinalize', () => {
     card,
   };
 
+  it('propagates masked card metadata from the charge', () => {
+    const result = mapChargeToFinalize({
+      ...base,
+      charge: {
+        status: TransactionStatusCode.APPROVED,
+        providerRef: 'r1',
+        message: 'ok',
+        cardLast4: '1234',
+        cardExpMonth: 9,
+        cardExpYear: 2031,
+      },
+    });
+    expect(result.card).toEqual({
+      installments: 1,
+      cardLast4: '1234',
+      cardExpMonth: 9,
+      cardExpYear: 2031,
+    });
+  });
+
+  it('falls back to nulls when the charge has no card metadata', () => {
+    const result = mapChargeToFinalize({
+      ...base,
+      charge: { status: TransactionStatusCode.APPROVED, providerRef: 'r1', message: 'ok' },
+    });
+    expect(result.card).toEqual(card);
+  });
+
   it('APPROVED -> PAID with delivery', () => {
     const result = mapChargeToFinalize({
       ...base,

@@ -1,8 +1,6 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import {
-  customerPersistenceFailed,
-} from '../../domain/errors/customer.errors.js';
+import { customerPersistenceFailed } from '../../domain/errors/customer.errors.js';
 import { mapCustomerErrorToHttp } from './map-customer-error.js';
 
 describe('mapCustomerErrorToHttp', () => {

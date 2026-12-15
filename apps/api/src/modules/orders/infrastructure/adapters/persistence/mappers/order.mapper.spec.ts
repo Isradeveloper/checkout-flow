@@ -1,6 +1,8 @@
 import { Prisma } from '#prisma';
 import { describe, expect, it } from 'vitest';
 import {
+  mapPrismaCustomerToOrderCustomer,
+  mapPrismaDeliveryToDomain,
   mapPrismaOrderItemToDomain,
   mapPrismaOrderStatusToDomain,
   mapPrismaOrderToDomain,
@@ -94,5 +96,32 @@ describe('order prisma mappers', () => {
     expect(payable.order.uid).toBe('o1');
     expect(payable.payment.uid).toBe('pay1');
     expect(payable.transaction.uid).toBe('tx1');
+  });
+
+  it('maps customer with identification type to order customer', () => {
+    const customer = mapPrismaCustomerToOrderCustomer({
+      id: 10, uid: 'c1', firstName: 'Ana', lastName: 'Perez',
+      email: 'ana@mail.com', phone: '+573001234567',
+      identificationTypeId: 1, identificationNumber: '123',
+      createdAt: now, updatedAt: now,
+      identificationType: { id: 1, code: 'CC', name: 'Citizenship card', createdAt: now, updatedAt: now },
+    } as never);
+    expect(customer).toMatchObject({
+      uid: 'c1',
+      identificationTypeCode: 'CC',
+      identificationTypeName: 'Citizenship card',
+    });
+  });
+
+  it('maps delivery to domain', () => {
+    const delivery = mapPrismaDeliveryToDomain({
+      id: 7, uid: 'd1', orderId: 1,
+      firstName: 'Ana', lastName: 'Perez', email: 'ana@mail.com',
+      phone: '+573001234567', identificationTypeCode: 'CC',
+      identificationNumber: '123', address: 'Calle 1', city: 'Bogota',
+      state: null, zip: null, country: 'CO',
+      createdAt: now, updatedAt: now,
+    } as never);
+    expect(delivery).toMatchObject({ uid: 'd1', city: 'Bogota', state: null });
   });
 });

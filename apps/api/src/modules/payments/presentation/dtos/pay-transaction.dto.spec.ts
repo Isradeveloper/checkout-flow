@@ -37,6 +37,33 @@ describe('PayTransactionDto', () => {
     expect(errors).toEqual([]);
   });
 
+  it('accepts masked card metadata and rejects invalid shapes', async () => {
+    const base = {
+      cardToken: 'tok_stub_approved',
+      installments: 1,
+      acceptanceToken: 'acceptance-token',
+      acceptPersonalAuth: 'personal-auth-token',
+      delivery,
+    };
+
+    const okErrors = await validatePayload({
+      ...base,
+      cardLast4: '4242',
+      cardExpMonth: 12,
+      cardExpYear: 2030,
+    });
+    expect(okErrors).toEqual([]);
+
+    const badLast4 = await validatePayload({ ...base, cardLast4: '123' });
+    expect(badLast4.some((error) => error.property === 'cardLast4')).toBe(true);
+
+    const badMonth = await validatePayload({ ...base, cardExpMonth: 13 });
+    expect(badMonth.some((error) => error.property === 'cardExpMonth')).toBe(true);
+
+    const badYear = await validatePayload({ ...base, cardExpYear: 1999 });
+    expect(badYear.some((error) => error.property === 'cardExpYear')).toBe(true);
+  });
+
   it('rejects the legacy PAN and CVV contract', async () => {
     const errors = await validatePayload({
       card: {

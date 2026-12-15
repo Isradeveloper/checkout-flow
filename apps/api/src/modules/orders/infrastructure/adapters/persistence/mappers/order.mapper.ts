@@ -1,4 +1,7 @@
 import type {
+  Customer as PrismaCustomer,
+  Delivery as PrismaDelivery,
+  IdentificationType as PrismaIdentificationType,
   Order as PrismaOrder,
   OrderItem as PrismaOrderItem,
   OrderStatus as PrismaOrderStatus,
@@ -9,7 +12,9 @@ import type {
 } from '#prisma';
 import { parseDecimalToNumber } from '../../../../../common/infrastructure/utils/parsers.util.js';
 import {
+  Delivery,
   Order,
+  OrderCustomer,
   OrderItem,
   OrderStatus,
   Payment,
@@ -25,6 +30,10 @@ type PrismaOrderItemWithProduct = PrismaOrderItem & {
 type PrismaTransactionWithRelations = PrismaTransaction & {
   transactionStatus: PrismaTransactionStatus;
   paymentProvider: PrismaPaymentProvider;
+};
+
+type PrismaPaymentWithTransactions = PrismaPayment & {
+  transactions: PrismaTransactionWithRelations[];
 };
 
 export type PrismaTransactionWithPayment = PrismaTransactionWithRelations & {
@@ -80,6 +89,14 @@ export const mapPrismaPaymentToDomain = (payment: PrismaPayment): Payment => ({
   requestHash: payment.requestHash,
   createdAt: payment.createdAt,
   updatedAt: payment.updatedAt,
+});
+
+/** Payment with its charge attempts nested (read paths: order detail, paid list). */
+export const mapPrismaPaymentWithTransactionsToDomain = (
+  payment: PrismaPaymentWithTransactions,
+): Payment => ({
+  ...mapPrismaPaymentToDomain(payment),
+  transactions: payment.transactions.map(mapPrismaTransactionToDomain),
 });
 
 export const mapPrismaOrderItemToDomain = (
@@ -148,4 +165,47 @@ export const mapPrismaTransactionWithPaymentToPayable = (
   order: mapPrismaOrderToDomain(transaction.payment.order),
   payment: mapPrismaPaymentToDomain(transaction.payment),
   transaction: mapPrismaTransactionToDomain(transaction),
+});
+
+export type PrismaCustomerWithIdentificationType =
+  PrismaCustomer & {
+    identificationType: PrismaIdentificationType;
+  };
+
+export const mapPrismaCustomerToOrderCustomer = (
+  customer: PrismaCustomerWithIdentificationType,
+): OrderCustomer => ({
+  id: customer.id,
+  uid: customer.uid,
+  firstName: customer.firstName,
+  lastName: customer.lastName,
+  email: customer.email,
+  phone: customer.phone,
+  identificationTypeId: customer.identificationTypeId,
+  identificationTypeCode: customer.identificationType.code,
+  identificationTypeName: customer.identificationType.name,
+  identificationNumber: customer.identificationNumber,
+  createdAt: customer.createdAt,
+  updatedAt: customer.updatedAt,
+});
+
+export const mapPrismaDeliveryToDomain = (
+  delivery: PrismaDelivery,
+): Delivery => ({
+  id: delivery.id,
+  uid: delivery.uid,
+  orderId: delivery.orderId,
+  firstName: delivery.firstName,
+  lastName: delivery.lastName,
+  email: delivery.email,
+  phone: delivery.phone,
+  identificationTypeCode: delivery.identificationTypeCode,
+  identificationNumber: delivery.identificationNumber,
+  address: delivery.address,
+  city: delivery.city,
+  state: delivery.state,
+  zip: delivery.zip,
+  country: delivery.country,
+  createdAt: delivery.createdAt,
+  updatedAt: delivery.updatedAt,
 });

@@ -28,6 +28,8 @@ export const OrderErrorCode = {
   PAYMENT_PROVIDER_NOT_FOUND: 'PAYMENT_PROVIDER_NOT_FOUND',
   TRANSACTION_NOT_FOUND: 'TRANSACTION_NOT_FOUND',
   TRANSACTION_NOT_PAYABLE: 'TRANSACTION_NOT_PAYABLE',
+  ORDER_NOT_FOUND: 'ORDER_NOT_FOUND',
+  INVALID_PAGINATION: 'ORDER_INVALID_PAGINATION',
 } as const;
 
 export type OrderErrorCode =
@@ -69,6 +71,14 @@ export type OrderError =
     }
   | {
       code: typeof OrderErrorCode.TRANSACTION_NOT_PAYABLE;
+      message: string;
+    }
+  | {
+      code: typeof OrderErrorCode.ORDER_NOT_FOUND;
+      message: string;
+    }
+  | {
+      code: typeof OrderErrorCode.INVALID_PAGINATION;
       message: string;
     };
 
@@ -116,6 +126,16 @@ export const transactionNotFound = (): OrderError => ({
 export const transactionNotPayable = (): OrderError => ({
   code: OrderErrorCode.TRANSACTION_NOT_PAYABLE,
   message: 'Transaction cannot be paid in its current status',
+});
+
+export const orderNotFound = (): OrderError => ({
+  code: OrderErrorCode.ORDER_NOT_FOUND,
+  message: 'Order not found',
+});
+
+export const invalidOrderPagination = (): OrderError => ({
+  code: OrderErrorCode.INVALID_PAGINATION,
+  message: 'Invalid pagination parameters',
 });
 
 export const productNotFoundIssue = (params: {

@@ -2,9 +2,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Headers,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import {
@@ -14,8 +18,11 @@ import {
   ApiExtraModels,
   ApiHeader,
   ApiInternalServerErrorResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
+  ApiQuery,
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
@@ -25,8 +32,14 @@ import {
   ValidationErrorResponseDto,
 } from '../../common/presentation/http/dtos/error-response.dto.js';
 import { unwrapResult } from '../../common/presentation/http/unwrap-result.js';
-import { CreatePendingOrderUseCase } from '../application/use-cases/index.js';
-import { CreatePendingOrderDto } from './dtos/index.js';
+import {
+  CreatePendingOrderUseCase,
+  FindOrderDetailByUidUseCase,
+  FindPaidOrdersUseCase,
+} from '../application/use-cases/index.js';
+import { CreatePendingOrderDto, ListOrdersDto } from './dtos/index.js';
+import { OrderDetailResponseDto } from './dtos/order-detail-response.dto.js';
+import { ListPaidOrdersResponseDto } from './dtos/paid-order-response.dto.js';
 import {
   CreatePendingOrderResponseDto,
   IdempotencyKeyReusedErrorResponseDto,
@@ -34,6 +47,11 @@ import {
 } from './dtos/order-responses.dto.js';
 import { mapOrderErrorToHttp } from './http/map-order-error.js';
 import { toCreatePendingOrderCommand } from './mappers/order-command.mapper.js';
+import { toOrderDetailResponse } from './mappers/order-detail-response.mapper.js';
+import {
+  toListPaidOrdersCommand,
+  toListPaidOrdersResponse,
+} from './mappers/paid-order-response.mapper.js';
 import { toCreatePendingOrderResponse } from './mappers/order-response.mapper.js';
 
 @ApiTags('Orders')
@@ -41,7 +59,44 @@ import { toCreatePendingOrderResponse } from './mappers/order-response.mapper.js
 export class OrderController {
   constructor(
     private readonly createPendingOrderUseCase: CreatePendingOrderUseCase,
+    private readonly findOrderDetailByUidUseCase: FindOrderDetailByUidUseCase,
+    private readonly findPaidOrdersUseCase: FindPaidOrdersUseCase,
   ) {}
+
+  @Get('paid')
+  @ApiOperation({
+    summary: 'List paid orders',
+    description:
+      'Returns every order whose status is PAID (OrderStatusCode.PAID), newest first, paginated like GET /products.',
+  })
+  @ApiQuery({ name: 'page', required: false, schema: { type: 'integer', minimum: 1, default: 1 } })
+  @ApiQuery({ name: 'pageSize', required: false, schema: { type: 'integer', minimum: 1, default: 10, maximum: 50 } })
+  @ApiOkResponse({ type: ListPaidOrdersResponseDto })
+  @ApiBadRequestResponse({ type: NestErrorResponseDto })
+  @ApiInternalServerErrorResponse({ type: NestErrorResponseDto })
+  async findPaid(@Query() query: ListOrdersDto) {
+    const result = await this.findPaidOrdersUseCase.execute(
+      toListPaidOrdersCommand(query),
+    );
+    return toListPaidOrdersResponse(unwrapResult(result, mapOrderErrorToHttp));
+  }
+
+  @Get(':uid')
+  @ApiOperation({
+    summary: 'Get order detail by UID',
+    description:
+      'Returns the order with its full customer, items, payment, all transactions and delivery (if already assigned).',
+  })
+  @ApiParam({ name: 'uid', format: 'uuid', description: 'Order UID.' })
+  @ApiOkResponse({ type: OrderDetailResponseDto })
+  @ApiBadRequestResponse({ type: NestErrorResponseDto })
+  @ApiNotFoundResponse({ type: NestErrorResponseDto })
+  async findByUid(@Param('uid', ParseUUIDPipe) uid: string) {
+    const result = await this.findOrderDetailByUidUseCase.execute(uid);
+    return toOrderDetailResponse(
+      unwrapResult(result, mapOrderErrorToHttp),
+    );
+  }
 
   @Post()
   @ApiExtraModels(
@@ -138,7 +193,7 @@ export class OrderController {
       },
     },
   })
-  @ApiInternalServerErrorResponse({ 
+  @ApiInternalServerErrorResponse({
     type: NestErrorResponseDto,
   })
   async createPending(
