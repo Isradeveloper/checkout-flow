@@ -37,7 +37,11 @@ async function bootstrap() {
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
 
-  SwaggerModule.setup('docs', app, documentFactory);
+  // Swagger UI only outside production. In ECS/ALB it is disabled so /docs
+  // never leaks the API surface publicly; use the local dev server instead.
+  if (process.env.NODE_ENV !== 'production') {
+    SwaggerModule.setup('docs', app, documentFactory);
+  }
 
 
   await app.listen(process.env.PORT ?? 3000);

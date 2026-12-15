@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
       rewrite: (path) => path.replace(/^\/wompi-api/, ''),
     }
   } else {
-    console.warn('[vite] VITE_WOMPI_BASE_URL no está definido; el proxy /wompi-api no se registró.')
+    console.warn('[vite] VITE_WOMPI_BASE_URL is not set; the /wompi-api proxy was not registered.')
   }
 
   return {

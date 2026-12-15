@@ -32,6 +32,22 @@ lerna-debug.log*
 # OS
 .DS_Store
 
+# Terraform (infrastructure/)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+plan.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+terraform.tfvars
+*.auto.tfvars
+backend.hcl
+
 # Tool caches
 .eslintcache
 .cache
