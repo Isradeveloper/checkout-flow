@@ -78,7 +78,7 @@ Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable ad
 | Tool | Version | Notes |
 | :--- | :--- | :--- |
 | **Node.js** | `>= 26` | Standardized across `engines`, `node:26-alpine` Dockerfiles, and CI workflows |
-| **pnpm** | `12.29.0` | Enable via Corepack (`corepack enable`) |
+| **pnpm** | `12.29.0` | Enable via Corepack (`corepack enable`); or install globally with `npm install -g pnpm@12.29.0` if Corepack is unavailable on your Node build |
 | **Docker** | `24+` | Required for the local PostgreSQL container |
 | **Terraform** | `>= 1.5` | Optional — required only for AWS provisioning ([§10](#10-aws-infrastructure-terraform)) |
 | **AWS CLI v2** | Latest | Optional — required only for AWS provisioning ([§10](#10-aws-infrastructure-terraform)) |
@@ -87,16 +87,20 @@ Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable ad
 
 ```bash
 # 1. Clone the repository and install workspace dependencies
+#    (pnpm: `corepack enable`, or `npm install -g pnpm@12.29.0` — see Prerequisites)
 git clone https://github.com/Isradeveloper/checkout-flow.git
 cd checkout-flow
-corepack enable
 pnpm install
 
-# 2. Start PostgreSQL (db service only)
-docker compose up -d db
-
-# 3. Configure API environment (defaults to DATABASE_URL + stub gateway)
+# 2. Configure API environment FIRST (defaults to DATABASE_URL + stub gateway).
+#    Copy BEFORE starting Docker: docker compose reads these values, and Prisma
+#    needs DATABASE_URL to reach the database. (.env.example already matches the
+#    compose defaults: postgres/postgres @ localhost:5432/checkout-flow.)
 cp apps/api/.env.example apps/api/.env
+
+# 3. Start PostgreSQL (db service only) and wait until it accepts connections
+docker compose up -d db
+docker compose exec db pg_isready -U postgres -d checkout-flow
 
 # 4. Generate Prisma client, run migrations, and seed 12 demo products
 pnpm --filter api exec prisma generate --schema prisma/schema.prisma
@@ -106,6 +110,8 @@ pnpm --filter api run db:seed
 # 5. Start API (:3000) and Web (:5173) concurrently via Turbo
 pnpm dev
 ```
+
+> **No pre-build needed:** `prisma generate` writes the client to `apps/api/src/generated/prisma`, and every local entrypoint resolves `#prisma` to that source (the seed imports it directly; Vitest aliases it in `apps/api/vitest.config.ts`). `pnpm dev` compiles to `dist/` by itself via `nest start --watch`. The `dist/` resolution only applies to the production build (`pnpm build:api` / Docker image).
 
 | Service | Local URL |
 | :--- | :--- |
@@ -759,7 +765,7 @@ curl http://localhost:3000/health
 | :--- | :--- | :--- |
 | `P1001: Can't reach database server` | PostgreSQL container is down or still initializing | Run `docker compose up -d db`, wait for the health check, and verify `DATABASE_URL` |
 | API fails on boot with `PAYMENT_GATEWAY` error | Missing `.env` file | Copy `cp apps/api/.env.example apps/api/.env` (defaults to `stub`) |
-| `Cannot find module '#prisma'` | Prisma client has not been generated | Run `pnpm --filter api exec prisma generate --schema prisma/schema.prisma` |
+| `Cannot find module '#prisma'` / `Cannot find module '.../dist/generated/prisma/client.js'` | Prisma client not generated, or a stale `dist/` build is shadowing the generated source on a fresh clone | Run `pnpm --filter api exec prisma generate --schema prisma/schema.prisma`, then delete `apps/api/dist` (optional) — the seed and `pnpm dev` resolve the generated source directly and need no prior build |
 | *"Card payments are not configured"* in UI | `VITE_EXTERNAL_GATEWAY_PUBLIC_KEY` is unset | Add it to `apps/web/.env` (local) or GitHub Variables (AWS) and rebuild |
 | Local tokenization returns `404` on `/external-gateway-api` | `VITE_EXTERNAL_GATEWAY_BASE_URL` is missing | Set `VITE_EXTERNAL_GATEWAY_BASE_URL` in `apps/web/.env` and restart Vite |
 | Product stock appears locked after abandoned checkout | Active 30-minute `PENDING` reservation | Wait 30 minutes or trigger `GET /products` / `POST /orders` to lazily release expired holds |
