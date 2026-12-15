@@ -10,10 +10,10 @@ terraform {
 }
 
 locals {
-  name       = "${var.project}-${var.environment}"
-  has_api    = var.api_origin_domain != ""
-  has_external_gateway  = var.external_gateway_origin_domain != ""
-  has_domain = var.custom_domain != ""
+  name                 = "${var.project}-${var.environment}"
+  has_api              = var.api_origin_domain != ""
+  has_external_gateway = var.external_gateway_origin_domain != ""
+  has_domain           = var.custom_domain != ""
 }
 
 # ---------------------------------------------------------------------------
@@ -253,14 +253,14 @@ resource "aws_cloudfront_distribution" "this" {
       origin_id   = "api"
 
       # connection_timeout lives on the origin block in provider v5.
-      connection_timeout = 10
+      connection_timeout = var.origin_connection_timeout
 
       custom_origin_config {
         http_port              = 80
         https_port             = 443
         origin_protocol_policy = var.api_origin_protocol_policy
         origin_ssl_protocols   = ["TLSv1.2"]
-        origin_read_timeout    = 30
+        origin_read_timeout    = var.origin_read_timeout
         # origin_keepalive_timeout defaults to 5s.
       }
     }
@@ -273,14 +273,14 @@ resource "aws_cloudfront_distribution" "this" {
       origin_id   = "external-gateway-api"
       origin_path = var.external_gateway_origin_path
 
-      connection_timeout = 10
+      connection_timeout = var.origin_connection_timeout
 
       custom_origin_config {
         http_port              = 80
         https_port             = 443
         origin_protocol_policy = "https-only"
         origin_ssl_protocols   = ["TLSv1.2"]
-        origin_read_timeout    = 30
+        origin_read_timeout    = var.origin_read_timeout
       }
     }
   }

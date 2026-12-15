@@ -67,6 +67,18 @@ variable "github_environment" {
   default     = "Test"
 }
 
+variable "db_min_capacity" {
+  description = "Aurora Serverless v2 minimum capacity (ACU) for the API database. 0.5 pauses to zero when idle (cheapest; ~$44/month floor) so the free-tier credit lasts while the demo stays open. Raise to 2 only during live evaluation sessions."
+  type        = number
+  default     = 0.5
+}
+
+variable "db_max_capacity" {
+  description = "Aurora Serverless v2 maximum capacity (ACU) for the API database."
+  type        = number
+  default     = 4
+}
+
 variable "acm_certificate_arn" {
   description = "ACM certificate ARN in us-east-1 when custom_domain is set."
   type        = string
