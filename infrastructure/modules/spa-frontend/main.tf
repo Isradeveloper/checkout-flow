@@ -12,7 +12,7 @@ terraform {
 locals {
   name       = "${var.project}-${var.environment}"
   has_api    = var.api_origin_domain != ""
-  has_wompi  = var.wompi_origin_domain != ""
+  has_external_gateway  = var.external_gateway_origin_domain != ""
   has_domain = var.custom_domain != ""
 }
 
@@ -92,7 +92,7 @@ resource "aws_cloudfront_origin_access_control" "site" {
 }
 
 # ---------------------------------------------------------------------------
-# CloudFront Functions: strip the /api and /wompi-api prefixes before the
+# CloudFront Functions: strip the /api and /external-gateway-api prefixes before the
 # request reaches the origin (mirrors the Vite dev proxy rewrite).
 # ---------------------------------------------------------------------------
 resource "aws_cloudfront_function" "strip_api_prefix" {
@@ -104,13 +104,13 @@ resource "aws_cloudfront_function" "strip_api_prefix" {
   code    = file("${path.module}/functions/strip-api-prefix.js")
 }
 
-resource "aws_cloudfront_function" "strip_wompi_prefix" {
-  count   = local.has_wompi ? 1 : 0
-  name    = "${local.name}-strip-wompi-prefix"
+resource "aws_cloudfront_function" "strip_external_gateway_prefix" {
+  count   = local.has_external_gateway ? 1 : 0
+  name    = "${local.name}-strip-external-gateway-prefix"
   runtime = "cloudfront-js-1.0"
-  comment = "Strip /wompi-api prefix so Wompi receives /tokens/cards etc."
+  comment = "Strip /external-gateway-api prefix so ExternalGateway receives /tokens/cards etc."
   publish = true
-  code    = file("${path.module}/functions/strip-wompi-prefix.js")
+  code    = file("${path.module}/functions/strip-external-gateway-prefix.js")
 }
 
 resource "aws_cloudfront_function" "spa_fallback" {
@@ -174,15 +174,15 @@ resource "aws_cloudfront_cache_policy" "no_cache" {
   }
 }
 
-# Origin request policy for /wompi-api/*: the cache policy above keeps
+# Origin request policy for /external-gateway-api/*: the cache policy above keeps
 # everything out of the cache key (headers "none", required when caching is
-# disabled), so without this the viewer headers never reach Wompi either.
+# disabled), so without this the viewer headers never reach ExternalGateway either.
 # Authorization always passed; custom auth headers (x-merchant-public-key)
-# were dropped -> Wompi answered 400 "header is required". This whitelist
-# forwards only what Wompi needs; the cache key stays header-free.
-resource "aws_cloudfront_origin_request_policy" "wompi_headers" {
-  name    = "${local.name}-wompi-headers"
-  comment = "Forward Wompi auth headers (Authorization, x-merchant-public-key) + content headers to origin; cache key stays none."
+# were dropped -> ExternalGateway answered 400 "header is required". This whitelist
+# forwards only what ExternalGateway needs; the cache key stays header-free.
+resource "aws_cloudfront_origin_request_policy" "external_gateway_headers" {
+  name    = "${local.name}-external-gateway-headers"
+  comment = "Forward ExternalGateway auth headers (Authorization, x-merchant-public-key) + content headers to origin; cache key stays none."
 
   headers_config {
     header_behavior = "whitelist"
@@ -236,7 +236,7 @@ resource "aws_cloudfront_distribution" "this" {
   price_class = var.price_class
 
   # NOTE: no global custom_error_response 403/404 -> index.html. Those are
-  # distribution-wide and were masking real API/Wompi errors (e.g. a Wompi
+  # distribution-wide and were masking real API/ExternalGateway errors (e.g. a ExternalGateway
   # 403 became a 200 HTML page). The SPA fallback lives in the default
   # behavior as a viewer-request CloudFront Function instead (below).
 
@@ -267,11 +267,11 @@ resource "aws_cloudfront_distribution" "this" {
   }
 
   dynamic "origin" {
-    for_each = local.has_wompi ? [var.wompi_origin_domain] : []
+    for_each = local.has_external_gateway ? [var.external_gateway_origin_domain] : []
     content {
       domain_name = origin.value
-      origin_id   = "wompi-api"
-      origin_path = var.wompi_origin_path
+      origin_id   = "external-gateway-api"
+      origin_path = var.external_gateway_origin_path
 
       connection_timeout = 10
 
@@ -300,7 +300,7 @@ resource "aws_cloudfront_distribution" "this" {
 
   # index.html (and every client route): never cache, so a new deploy is
   # picked up immediately. The spa-fallback function rewrites extension-less
-  # client routes (deep links) to /index.html; /api/* and /wompi-api/* have
+  # client routes (deep links) to /index.html; /api/* and /external-gateway-api/* have
   # their own behaviors and never run it, so their errors surface as-is.
   default_cache_behavior {
     target_origin_id       = "s3-site"
@@ -339,23 +339,23 @@ resource "aws_cloudfront_distribution" "this" {
     }
   }
 
-  # /wompi-api/* -> Wompi (browser tokenization). Never cache: card payloads.
+  # /external-gateway-api/* -> ExternalGateway (browser tokenization). Never cache: card payloads.
   dynamic "ordered_cache_behavior" {
-    for_each = local.has_wompi ? [1] : []
+    for_each = local.has_external_gateway ? [1] : []
     content {
-      path_pattern           = "/wompi-api/*"
-      target_origin_id       = "wompi-api"
+      path_pattern           = "/external-gateway-api/*"
+      target_origin_id       = "external-gateway-api"
       viewer_protocol_policy = "redirect-to-https"
       allowed_methods        = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
       cached_methods         = ["GET", "HEAD"]
       compress               = true
 
       cache_policy_id          = aws_cloudfront_cache_policy.no_cache.id
-      origin_request_policy_id = aws_cloudfront_origin_request_policy.wompi_headers.id
+      origin_request_policy_id = aws_cloudfront_origin_request_policy.external_gateway_headers.id
 
       function_association {
         event_type   = "viewer-request"
-        function_arn = aws_cloudfront_function.strip_wompi_prefix[0].arn
+        function_arn = aws_cloudfront_function.strip_external_gateway_prefix[0].arn
       }
     }
   }
@@ -388,8 +388,8 @@ resource "aws_cloudfront_distribution" "this" {
   })
 
   # Ordered behaviors are matched in declaration order; keep the /api and
-  # /wompi-api behaviors ahead of the default behavior on every update.
-  # Managed by Terraform (no ignore_changes): the /api/*, /wompi-api/* and
+  # /external-gateway-api behaviors ahead of the default behavior on every update.
+  # Managed by Terraform (no ignore_changes): the /api/*, /external-gateway-api/* and
   # /assets/* behaviors must be applied by `terraform apply`, otherwise
   # manual CloudFront updates drift and get reverted silently.
 }

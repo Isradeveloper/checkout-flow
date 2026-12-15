@@ -8,7 +8,7 @@
 #   Role: `checkout-flow-dev-github-deploy` (see modules/github-deploy/).
 #   Repo variables (Settings → Secrets and variables → Actions → Variables):
 #     AWS_DEPLOY_ROLE_ARN, WEB_BUCKET, CF_DISTRIBUTION_ID (+ optional
-#     VITE_WOMPI_PUBLIC_KEY, public: it is embedded in the JS bundle).
+#     VITE_EXTERNAL_GATEWAY_PUBLIC_KEY, public: it is embedded in the JS bundle).
 
 name: Deploy web (S3 + CloudFront)
 
@@ -123,11 +123,11 @@ jobs:
         env:
           # All come from repo Variables (Settings → Secrets and variables →
           # Actions → Variables). They are public: embedded in the JS bundle.
-          VITE_WOMPI_PUBLIC_KEY: ${{ vars.VITE_WOMPI_PUBLIC_KEY }}
-          # Empty = same-origin relative paths via CloudFront (/api, /wompi-api).
-          # Only local dev needs VITE_API_BASE_URL / VITE_WOMPI_BASE_URL.
+          VITE_EXTERNAL_GATEWAY_PUBLIC_KEY: ${{ vars.VITE_EXTERNAL_GATEWAY_PUBLIC_KEY }}
+          # Empty = same-origin relative paths via CloudFront (/api, /external-gateway-api).
+          # Only local dev needs VITE_API_BASE_URL / VITE_EXTERNAL_GATEWAY_BASE_URL.
           VITE_API_BASE_URL: ''
-          VITE_WOMPI_BASE_URL: ''
+          VITE_EXTERNAL_GATEWAY_BASE_URL: ''
 
       - name: Sync static assets (immutable, 1y cache)
         run: |

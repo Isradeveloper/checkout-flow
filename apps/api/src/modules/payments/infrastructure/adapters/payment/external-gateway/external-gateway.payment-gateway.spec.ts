@@ -1,10 +1,10 @@
 import { TransactionStatusCode } from '@checkout-flow/catalog';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaymentErrorCode } from '../../../../domain/errors/index.js';
-import { WompiRequestError, type WompiHttpClient } from './wompi.client.js';
-import { createWompiPaymentGateway } from './wompi.payment-gateway.js';
+import { ExternalGatewayRequestError, type ExternalGatewayHttpClient } from './external-gateway.client.js';
+import { createExternalGatewayPaymentGateway } from './external-gateway.payment-gateway.js';
 
-const WOMPI_POLL_MAX_WAIT_MS = 45_000;
+const EXTERNAL_GATEWAY_POLL_MAX_WAIT_MS = 45_000;
 
 const credentials = {
   privateKey: 'prv_test_key',
@@ -24,7 +24,7 @@ const baseCommand = {
   customerEmail: 'ana@example.com',
 } as const;
 
-describe('WompiPaymentGateway', () => {
+describe('ExternalGatewayPaymentGateway', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -35,7 +35,7 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('creates a transaction and returns APPROVED after polling', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: vi.fn().mockResolvedValue({
         data: { id: '01-1531231271-19365', status: 'PENDING' },
       }),
@@ -48,7 +48,7 @@ describe('WompiPaymentGateway', () => {
       }),
     };
 
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
     const resultPromise = gateway.charge(baseCommand);
 
     await vi.advanceTimersByTimeAsync(1_500);
@@ -80,7 +80,7 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('returns DECLINED when create response is already terminal', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: vi.fn().mockResolvedValue({
         data: {
           id: 'declined-id',
@@ -91,7 +91,7 @@ describe('WompiPaymentGateway', () => {
       get: vi.fn(),
     };
 
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
     const result = await gateway.charge(baseCommand);
 
     expect(result.isOk()).toBe(true);
@@ -103,14 +103,14 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('maps VOIDED to DECLINED', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: vi.fn().mockResolvedValue({
         data: { id: 'void-id', status: 'VOIDED' },
       }),
       get: vi.fn(),
     };
 
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
     const result = await gateway.charge(baseCommand);
 
     expect(result.isOk()).toBe(true);
@@ -120,7 +120,7 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('returns ERROR after poll timeout while still PENDING', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: vi.fn().mockResolvedValue({
         data: { id: 'pending-id', status: 'PENDING' },
       }),
@@ -129,10 +129,10 @@ describe('WompiPaymentGateway', () => {
       }),
     };
 
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
     const resultPromise = gateway.charge(baseCommand);
 
-    await vi.advanceTimersByTimeAsync(WOMPI_POLL_MAX_WAIT_MS + 5_000);
+    await vi.advanceTimersByTimeAsync(EXTERNAL_GATEWAY_POLL_MAX_WAIT_MS + 5_000);
 
     const result = await resultPromise;
 
@@ -144,12 +144,12 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('maps HTTP 422 to INPUT_VALIDATION_FAILED with a generic message', async () => {
-    const http: WompiHttpClient = {
-      post: () => Promise.reject(new WompiRequestError(422)),
+    const http: ExternalGatewayHttpClient = {
+      post: () => Promise.reject(new ExternalGatewayRequestError(422)),
       get: vi.fn(),
     };
 
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
     const result = await gateway.charge(baseCommand);
 
     expect(result.isErr()).toBe(true);
@@ -159,12 +159,12 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('maps duplicate reference HTTP 422 to INPUT_VALIDATION_FAILED when reconciliation is not possible', async () => {
-    const http: WompiHttpClient = {
-      post: () => Promise.reject(new WompiRequestError(422)),
+    const http: ExternalGatewayHttpClient = {
+      post: () => Promise.reject(new ExternalGatewayRequestError(422)),
       get: vi.fn(),
     };
 
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
     const result = await gateway.charge(baseCommand);
 
     expect(result.isErr()).toBe(true);
@@ -174,9 +174,9 @@ describe('WompiPaymentGateway', () => {
     expect(http.get).not.toHaveBeenCalled();
   });
 
-  it('polls an existing provider ref when Wompi rejects a duplicate reference', async () => {
-    const http: WompiHttpClient = {
-      post: () => Promise.reject(new WompiRequestError(422)),
+  it('polls an existing provider ref when ExternalGateway rejects a duplicate reference', async () => {
+    const http: ExternalGatewayHttpClient = {
+      post: () => Promise.reject(new ExternalGatewayRequestError(422)),
       get: vi.fn().mockResolvedValue({
         data: {
           id: 'existing-id',
@@ -186,7 +186,7 @@ describe('WompiPaymentGateway', () => {
       }),
     };
 
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
     const resultPromise = gateway.charge({
       ...baseCommand,
       existingProviderRef: 'existing-id',
@@ -206,8 +206,8 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('rejects non-COP currency as validation error', async () => {
-    const http: WompiHttpClient = { post: vi.fn(), get: vi.fn() };
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const http: ExternalGatewayHttpClient = { post: vi.fn(), get: vi.fn() };
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
 
     const result = await gateway.charge({ ...baseCommand, currency: 'USD' });
 
@@ -219,8 +219,8 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('rejects negative amounts as validation error', async () => {
-    const http: WompiHttpClient = { post: vi.fn(), get: vi.fn() };
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const http: ExternalGatewayHttpClient = { post: vi.fn(), get: vi.fn() };
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
 
     const result = await gateway.charge({ ...baseCommand, amount: -5 });
 
@@ -231,11 +231,11 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('maps unexpected thrown errors to generic gateway failure', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: () => Promise.reject(new Error('socket boom')),
       get: vi.fn(),
     };
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
 
     const result = await gateway.charge(baseCommand);
 
@@ -246,11 +246,11 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('fails generically when create response has no transaction id', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: vi.fn().mockResolvedValue({ data: { status: 'PENDING' } }),
       get: vi.fn(),
     };
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
 
     const result = await gateway.charge(baseCommand);
 
@@ -261,11 +261,11 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('does not reconcile when existingProviderRef is blank', async () => {
-    const http: WompiHttpClient = {
-      post: () => Promise.reject(new WompiRequestError(422)),
+    const http: ExternalGatewayHttpClient = {
+      post: () => Promise.reject(new ExternalGatewayRequestError(422)),
       get: vi.fn(),
     };
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
 
     const result = await gateway.charge({
       ...baseCommand,
@@ -277,13 +277,13 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('uses default messages when status_message is missing', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: vi.fn().mockResolvedValue({
         data: { id: 'ok-id', status: 'APPROVED' },
       }),
       get: vi.fn(),
     };
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
 
     const result = await gateway.charge(baseCommand);
 
@@ -294,13 +294,13 @@ describe('WompiPaymentGateway', () => {
   });
 
   it('uses default declined message when terminal DECLINED has no message', async () => {
-    const http: WompiHttpClient = {
+    const http: ExternalGatewayHttpClient = {
       post: vi.fn().mockResolvedValue({
         data: { id: 'no-id', status: 'DECLINED', status_message: '   ' },
       }),
       get: vi.fn(),
     };
-    const gateway = createWompiPaymentGateway(credentials, http);
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
 
     const result = await gateway.charge(baseCommand);
 

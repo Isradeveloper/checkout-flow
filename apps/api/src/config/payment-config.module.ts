@@ -10,11 +10,11 @@ import {
 const paymentConfig = resolvePaymentConfig(envVars);
 
 if (
-  paymentConfig.requestedMode === PaymentGatewayMode.WOMPI &&
-  paymentConfig.mode !== PaymentGatewayMode.WOMPI
+  paymentConfig.requestedMode === PaymentGatewayMode.EXTERNAL_GATEWAY &&
+  paymentConfig.mode !== PaymentGatewayMode.EXTERNAL_GATEWAY
 ) {
   throw new Error(
-    `Payment configuration error: ${paymentConfig.fallbackReason ?? 'Invalid Wompi configuration.'}`,
+    `Payment configuration error: ${paymentConfig.fallbackReason ?? 'Invalid ExternalGateway configuration.'}`,
   );
 }
 

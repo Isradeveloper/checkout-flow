@@ -83,9 +83,14 @@ export class PrismaProductRepository extends ProductRepositoryPort {
   private async withExpiredReservationsReleased<T>(
     read: () => Promise<T>,
   ): Promise<T> {
-    await this.prisma.$transaction(async (tx) => {
-      await releaseExpiredPendingReservations(tx);
-    });
+    // Bounded batch inside releaseExpiredPendingReservations keeps this
+    // cleanup transaction well under the explicit timeout.
+    await this.prisma.$transaction(
+      async (tx) => {
+        await releaseExpiredPendingReservations(tx);
+      },
+      { timeout: 15_000 },
+    );
     return read();
   }
 

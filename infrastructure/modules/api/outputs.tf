@@ -29,7 +29,7 @@ output "cluster_endpoint" {
 }
 
 output "secret_arn" {
-  description = "Secrets Manager ARN holding DATABASE_URL, Wompi keys and SWAGGER_API_URL."
+  description = "Secrets Manager ARN holding DATABASE_URL, ExternalGateway keys and SWAGGER_API_URL."
   value       = aws_secretsmanager_secret.api.arn
 }
 

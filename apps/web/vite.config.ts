@@ -17,15 +17,15 @@ export default defineConfig(({ mode }) => {
     },
   }
 
-  const wompiBaseUrl = env.VITE_WOMPI_BASE_URL?.trim()
-  if (wompiBaseUrl) {
-    proxy['/wompi-api'] = {
-      target: wompiBaseUrl,
+  const externalGatewayBaseUrl = env.VITE_EXTERNAL_GATEWAY_BASE_URL?.trim()
+  if (externalGatewayBaseUrl) {
+    proxy['/external-gateway-api'] = {
+      target: externalGatewayBaseUrl,
       changeOrigin: true,
-      rewrite: (path) => path.replace(/^\/wompi-api/, ''),
+      rewrite: (path) => path.replace(/^\/external-gateway-api/, ''),
     }
   } else {
-    console.warn('[vite] VITE_WOMPI_BASE_URL is not set; the /wompi-api proxy was not registered.')
+    console.warn('[vite] VITE_EXTERNAL_GATEWAY_BASE_URL is not set; the /external-gateway-api proxy was not registered.')
   }
 
   return {

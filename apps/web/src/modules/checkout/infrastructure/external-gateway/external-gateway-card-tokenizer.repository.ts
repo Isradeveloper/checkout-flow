@@ -10,7 +10,7 @@ import {
   checkoutCardTokenizationFailed,
   type CheckoutCardTokenizationError,
 } from '../../domain/errors/checkout.errors'
-import { getWompiPublicKey, wompiApi } from './wompi.client'
+import { getExternalGatewayPublicKey, externalGatewayApi } from './external-gateway.client'
 
 type TokenizationKeyResponse = {
   data?: { publicKey?: string }
@@ -28,7 +28,7 @@ const CARD_REJECTED_MESSAGE = 'We could not verify your card. Check the details 
 async function fetchTokenizationKey(publicKey: string): Promise<string> {
   if (cachedTokenizationKey) return cachedTokenizationKey
 
-  const { data } = await wompiApi.get<TokenizationKeyResponse>('/tokens/keys/tokenization', {
+  const { data } = await externalGatewayApi.get<TokenizationKeyResponse>('/tokens/keys/tokenization', {
     headers: { Authorization: `Bearer ${publicKey}` },
   })
 
@@ -63,7 +63,7 @@ async function tokenizeWithProvider(input: TokenizeCardInput, publicKey: string)
   const tokenizationKey = await fetchTokenizationKey(publicKey)
   const payload = await encryptCardPayload(input, tokenizationKey)
 
-  const { data } = await wompiApi.post<CreateCardTokenResponse>(
+  const { data } = await externalGatewayApi.post<CreateCardTokenResponse>(
     '/tokens/cards',
     { payload },
     { headers: { Authorization: `Bearer ${publicKey}` } },
@@ -86,9 +86,9 @@ function mapTokenizationError(error: unknown): CheckoutCardTokenizationError {
   return checkoutCardTokenizationFailed(CARD_REJECTED_MESSAGE)
 }
 
-export const wompiCardTokenizerRepository: CardTokenizerPort = {
+export const externalGatewayCardTokenizerRepository: CardTokenizerPort = {
   tokenize(input: TokenizeCardInput): ResultAsync<CardToken, CheckoutCardTokenizationError> {
-    const publicKey = getWompiPublicKey()
+    const publicKey = getExternalGatewayPublicKey()
     if (!publicKey) {
       return errAsync(checkoutCardTokenizationFailed('Card payments are not configured'))
     }
@@ -100,6 +100,6 @@ export const wompiCardTokenizerRepository: CardTokenizerPort = {
   },
 }
 
-export function resetWompiTokenizationKeyCacheForTests(): void {
+export function resetExternalGatewayTokenizationKeyCacheForTests(): void {
   cachedTokenizationKey = null
 }

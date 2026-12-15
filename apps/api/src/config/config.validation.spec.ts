@@ -37,14 +37,14 @@ describe('envValidationSchema', () => {
     expect(error).toBeDefined();
   });
 
-  it('accepts wompi variables', () => {
+  it('accepts external_gateway variables', () => {
     const { error } = envValidationSchema.validate(
       {
         DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
-        PAYMENT_GATEWAY: 'wompi',
-        WOMPI_PRIVATE_KEY: 'prv_test',
-        WOMPI_INTEGRITY_SECRET: 'secret',
-        WOMPI_BASE_URL: 'https://sandbox.wompi.co/v1',
+        PAYMENT_GATEWAY: 'external_gateway',
+        EXTERNAL_GATEWAY_PRIVATE_KEY: 'prv_test',
+        EXTERNAL_GATEWAY_INTEGRITY_SECRET: 'secret',
+        EXTERNAL_GATEWAY_BASE_URL: 'https://sandbox.external-gateway.example/v1',
       },
       { allowUnknown: true },
     );

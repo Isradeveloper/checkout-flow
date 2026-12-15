@@ -6,7 +6,7 @@ import type { MerchantAcceptancePort } from '../ports/payment/merchant-acceptanc
 export type GetAcceptanceTermsInput = {
   cached: AcceptanceTerms | null
   now: number
-  /** Wompi acceptance tokens are one-time per charge; bypass TTL cache when paying again. */
+  /** ExternalGateway acceptance tokens are one-time per charge; bypass TTL cache when paying again. */
   forceRefresh?: boolean
 }
 

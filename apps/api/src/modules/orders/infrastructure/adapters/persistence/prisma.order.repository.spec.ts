@@ -9,7 +9,7 @@ const dec = (v: number | string) => new Prisma.Decimal(v);
 const stubConfig: PaymentConfig = {
   requestedMode: PaymentGatewayMode.STUB,
   mode: PaymentGatewayMode.STUB,
-  wompi: null,
+  externalGateway: null,
   fallbackReason: null,
 };
 

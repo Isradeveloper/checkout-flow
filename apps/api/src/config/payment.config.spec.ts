@@ -8,39 +8,39 @@ import {
   type PaymentEnvInput,
 } from './payment.config.js';
 
-const WOMPI_ENV: PaymentEnvInput = {
-  PAYMENT_GATEWAY: PaymentGatewayMode.WOMPI,
-  WOMPI_PRIVATE_KEY: 'prv_stagtest_abc',
-  WOMPI_INTEGRITY_SECRET: 'stagtest_integrity_xyz',
-  WOMPI_EVENTS_SECRET: 'stagtest_events_123',
-  WOMPI_BASE_URL: 'https://test.com',
+const EXTERNAL_GATEWAY_ENV: PaymentEnvInput = {
+  PAYMENT_GATEWAY: PaymentGatewayMode.EXTERNAL_GATEWAY,
+  EXTERNAL_GATEWAY_PRIVATE_KEY: 'prv_stagtest_abc',
+  EXTERNAL_GATEWAY_INTEGRITY_SECRET: 'stagtest_integrity_xyz',
+  EXTERNAL_GATEWAY_EVENTS_SECRET: 'stagtest_events_123',
+  EXTERNAL_GATEWAY_BASE_URL: 'https://test.com',
 };
 
 describe('resolvePaymentConfig', () => {
   describe('STUB gateway', () => {
     it('uses stub when explicitly requested', () => {
       const config = resolvePaymentConfig({
-        ...WOMPI_ENV,
+        ...EXTERNAL_GATEWAY_ENV,
         PAYMENT_GATEWAY: PaymentGatewayMode.STUB,
       });
 
       expect(config).toEqual({
         requestedMode: PaymentGatewayMode.STUB,
         mode: PaymentGatewayMode.STUB,
-        wompi: null,
+        externalGateway: null,
         fallbackReason: null,
       });
     });
   });
 
-  describe('WOMPI gateway', () => {
-    it('uses wompi when all required credentials are configured', () => {
-      const config = resolvePaymentConfig(WOMPI_ENV);
+  describe('EXTERNAL_GATEWAY gateway', () => {
+    it('uses external_gateway when all required credentials are configured', () => {
+      const config = resolvePaymentConfig(EXTERNAL_GATEWAY_ENV);
 
       expect(config).toEqual({
-        requestedMode: PaymentGatewayMode.WOMPI,
-        mode: PaymentGatewayMode.WOMPI,
-        wompi: {
+        requestedMode: PaymentGatewayMode.EXTERNAL_GATEWAY,
+        mode: PaymentGatewayMode.EXTERNAL_GATEWAY,
+        externalGateway: {
           privateKey: 'prv_stagtest_abc',
           integritySecret: 'stagtest_integrity_xyz',
           eventsSecret: 'stagtest_events_123',
@@ -52,14 +52,14 @@ describe('resolvePaymentConfig', () => {
 
     it('trims credentials and base URL', () => {
       const config = resolvePaymentConfig({
-        ...WOMPI_ENV,
-        WOMPI_PRIVATE_KEY: '  prv_stagtest_abc  ',
-        WOMPI_INTEGRITY_SECRET: '  stagtest_integrity_xyz  ',
-        WOMPI_EVENTS_SECRET: '  stagtest_events_123  ',
-        WOMPI_BASE_URL: '  https://test.com  ',
+        ...EXTERNAL_GATEWAY_ENV,
+        EXTERNAL_GATEWAY_PRIVATE_KEY: '  prv_stagtest_abc  ',
+        EXTERNAL_GATEWAY_INTEGRITY_SECRET: '  stagtest_integrity_xyz  ',
+        EXTERNAL_GATEWAY_EVENTS_SECRET: '  stagtest_events_123  ',
+        EXTERNAL_GATEWAY_BASE_URL: '  https://test.com  ',
       });
 
-      expect(config.wompi).toEqual({
+      expect(config.externalGateway).toEqual({
         privateKey: 'prv_stagtest_abc',
         integritySecret: 'stagtest_integrity_xyz',
         eventsSecret: 'stagtest_events_123',
@@ -69,51 +69,51 @@ describe('resolvePaymentConfig', () => {
 
     it('allows missing events secret', () => {
       const config = resolvePaymentConfig({
-        ...WOMPI_ENV,
-        WOMPI_EVENTS_SECRET: undefined,
+        ...EXTERNAL_GATEWAY_ENV,
+        EXTERNAL_GATEWAY_EVENTS_SECRET: undefined,
       });
 
-      expect(config.mode).toBe(PaymentGatewayMode.WOMPI);
-      expect(config.wompi?.eventsSecret).toBeNull();
+      expect(config.mode).toBe(PaymentGatewayMode.EXTERNAL_GATEWAY);
+      expect(config.externalGateway?.eventsSecret).toBeNull();
     });
 
     it.each([
       {
-        field: 'WOMPI_PRIVATE_KEY',
+        field: 'EXTERNAL_GATEWAY_PRIVATE_KEY',
         value: undefined,
       },
       {
-        field: 'WOMPI_PRIVATE_KEY',
+        field: 'EXTERNAL_GATEWAY_PRIVATE_KEY',
         value: ' ',
       },
       {
-        field: 'WOMPI_INTEGRITY_SECRET',
+        field: 'EXTERNAL_GATEWAY_INTEGRITY_SECRET',
         value: undefined,
       },
       {
-        field: 'WOMPI_INTEGRITY_SECRET',
+        field: 'EXTERNAL_GATEWAY_INTEGRITY_SECRET',
         value: '',
       },
       {
-        field: 'WOMPI_BASE_URL',
+        field: 'EXTERNAL_GATEWAY_BASE_URL',
         value: undefined,
       },
       {
-        field: 'WOMPI_BASE_URL',
+        field: 'EXTERNAL_GATEWAY_BASE_URL',
         value: ' ',
       },
     ] as const)(
       'falls back to stub when $field is missing or blank',
       ({ field, value }) => {
         const config = resolvePaymentConfig({
-          ...WOMPI_ENV,
+          ...EXTERNAL_GATEWAY_ENV,
           [field]: value,
         });
 
         expect(config).toEqual({
-          requestedMode: PaymentGatewayMode.WOMPI,
+          requestedMode: PaymentGatewayMode.EXTERNAL_GATEWAY,
           mode: PaymentGatewayMode.STUB,
-          wompi: null,
+          externalGateway: null,
           fallbackReason: expect.any(String),
         });
       },
@@ -121,35 +121,35 @@ describe('resolvePaymentConfig', () => {
 
     it('falls back to stub when all required credentials are missing', () => {
       const config = resolvePaymentConfig({
-        PAYMENT_GATEWAY: PaymentGatewayMode.WOMPI,
+        PAYMENT_GATEWAY: PaymentGatewayMode.EXTERNAL_GATEWAY,
       });
 
       expect(config.mode).toBe(PaymentGatewayMode.STUB);
-      expect(config.wompi).toBeNull();
+      expect(config.externalGateway).toBeNull();
       expect(config.fallbackReason).not.toBeNull();
     });
 
     it('does not expose credentials when falling back to stub', () => {
       const config = resolvePaymentConfig({
-        ...WOMPI_ENV,
-        WOMPI_INTEGRITY_SECRET: undefined,
+        ...EXTERNAL_GATEWAY_ENV,
+        EXTERNAL_GATEWAY_INTEGRITY_SECRET: undefined,
       });
 
-      expect(config.wompi).toBeNull();
+      expect(config.externalGateway).toBeNull();
       expect(JSON.stringify(config)).not.toContain(
-        WOMPI_ENV.WOMPI_PRIVATE_KEY,
+        EXTERNAL_GATEWAY_ENV.EXTERNAL_GATEWAY_PRIVATE_KEY,
       );
     });
   });
 });
 
 describe('resolvePaymentProviderCode', () => {
-  it('maps stub gateway to FAKE and wompi to WOMPI', () => {
+  it('maps stub gateway to FAKE and external_gateway to EXTERNAL_GATEWAY', () => {
     expect(resolvePaymentProviderCode(PaymentGatewayMode.STUB)).toBe(
       PaymentProviderCode.FAKE,
     );
-    expect(resolvePaymentProviderCode(PaymentGatewayMode.WOMPI)).toBe(
-      PaymentProviderCode.WOMPI,
+    expect(resolvePaymentProviderCode(PaymentGatewayMode.EXTERNAL_GATEWAY)).toBe(
+      PaymentProviderCode.EXTERNAL_GATEWAY,
     );
   });
 

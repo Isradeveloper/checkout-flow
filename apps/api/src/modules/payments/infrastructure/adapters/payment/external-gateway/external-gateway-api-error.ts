@@ -6,9 +6,9 @@ import {
   transactionNotFound,
   type PaymentError,
 } from '../../../../domain/errors/index.js';
-import type { WompiRequestError } from './wompi.client.js';
+import type { ExternalGatewayRequestError } from './external-gateway.client.js';
 
-const logWompiError = (label: string, error: WompiRequestError): void => {
+const logExternalGatewayError = (label: string, error: ExternalGatewayRequestError): void => {
   Logger.error(`${label}: ${error.message}`, {
     status: error.status,
     type: error.body?.type,
@@ -18,24 +18,24 @@ const logWompiError = (label: string, error: WompiRequestError): void => {
   });
 };
 
-export const mapWompiRequestErrorToPaymentError = (
-  error: WompiRequestError,
+export const mapExternalGatewayRequestErrorToPaymentError = (
+  error: ExternalGatewayRequestError,
 ): PaymentError => {
   switch (error.status) {
     case 400:
-      logWompiError('Wompi card invalid', error);
+      logExternalGatewayError('ExternalGateway card invalid', error);
       return cardInvalid();
     case 401:
-      logWompiError('Wompi unauthorized', error);
+      logExternalGatewayError('ExternalGateway unauthorized', error);
       return paymentGatewayFailed();
     case 404:
-      logWompiError('Wompi transaction not found', error);
+      logExternalGatewayError('ExternalGateway transaction not found', error);
       return transactionNotFound();
     case 422:
-      logWompiError('Wompi validation error', error);
+      logExternalGatewayError('ExternalGateway validation error', error);
       return inputValidationFailed();
     default:
-      logWompiError('Wompi request failed', error);
+      logExternalGatewayError('ExternalGateway request failed', error);
       return paymentGatewayFailed();
   }
 };

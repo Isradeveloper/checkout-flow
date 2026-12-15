@@ -28,7 +28,7 @@ data "aws_subnets" "private" {
 }
 
 # ---------------------------------------------------------------------------
-# Secrets: database password (generated here) + Wompi keys (stub values in
+# Secrets: database password (generated here) + ExternalGateway keys (stub values in
 # code; real server-side keys are set in Secrets Manager from the console).
 # ECS injects them at task startup. secret_string stays in ignore_changes
 # on purpose so Terraform never overwrites the manually-set keys.
@@ -55,12 +55,12 @@ resource "aws_secretsmanager_secret_version" "api" {
     # sslmode=disable (Prisma pg cannot verify Aurora's chain). This
     # resource is in ignore_changes below, so the live value wins.
     DATABASE_URL = "postgresql://${var.db_username}:${random_password.db.result}@${aws_rds_cluster.this.endpoint}:5432/${var.db_name}?schema=public&sslmode=require"
-    # Wompi (set real values from the AWS console after apply; stub until then).
+    # ExternalGateway (set real values from the AWS console after apply; stub until then).
     PAYMENT_GATEWAY        = "stub"
-    WOMPI_PRIVATE_KEY      = ""
-    WOMPI_INTEGRITY_SECRET = ""
-    WOMPI_EVENTS_SECRET    = ""
-    WOMPI_BASE_URL         = ""
+    EXTERNAL_GATEWAY_PRIVATE_KEY      = ""
+    EXTERNAL_GATEWAY_INTEGRITY_SECRET = ""
+    EXTERNAL_GATEWAY_EVENTS_SECRET    = ""
+    EXTERNAL_GATEWAY_BASE_URL         = ""
     # Swagger public URL (proxy prefix included). Seeded from
     # var.swagger_api_url; the live value wins (ignore_changes below).
     SWAGGER_API_URL = var.swagger_api_url
@@ -373,7 +373,7 @@ resource "aws_ecs_task_definition" "api" {
         { name = "PORT", value = tostring(var.port) },
       ]
       secrets = [
-        for key in ["DATABASE_URL", "PAYMENT_GATEWAY", "WOMPI_PRIVATE_KEY", "WOMPI_INTEGRITY_SECRET", "WOMPI_EVENTS_SECRET", "WOMPI_BASE_URL", "SWAGGER_API_URL"] : {
+        for key in ["DATABASE_URL", "PAYMENT_GATEWAY", "EXTERNAL_GATEWAY_PRIVATE_KEY", "EXTERNAL_GATEWAY_INTEGRITY_SECRET", "EXTERNAL_GATEWAY_EVENTS_SECRET", "EXTERNAL_GATEWAY_BASE_URL", "SWAGGER_API_URL"] : {
           name      = key
           valueFrom = "${aws_secretsmanager_secret.api.arn}:${key}::"
         }

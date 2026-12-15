@@ -1,18 +1,18 @@
 import { compactDecrypt, exportSPKI, generateKeyPair } from 'jose'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  wompiCardTokenizerRepository,
-  resetWompiTokenizationKeyCacheForTests,
-} from './wompi-card-tokenizer.repository'
+  externalGatewayCardTokenizerRepository,
+  resetExternalGatewayTokenizationKeyCacheForTests,
+} from './external-gateway-card-tokenizer.repository'
 
 const { getMock, postMock } = vi.hoisted(() => ({
   getMock: vi.fn<(url: string, config?: unknown) => Promise<{ data: unknown }>>(),
   postMock: vi.fn<(url: string, body: unknown, config?: unknown) => Promise<{ data: unknown }>>(),
 }))
 
-vi.mock('./wompi.client', () => ({
-  wompiApi: { get: getMock, post: postMock },
-  getWompiPublicKey: () => 'pub_test_123',
+vi.mock('./external-gateway.client', () => ({
+  externalGatewayApi: { get: getMock, post: postMock },
+  getExternalGatewayPublicKey: () => 'pub_test_123',
 }))
 
 const CARD = {
@@ -29,9 +29,9 @@ function httpError(status: number) {
   })
 }
 
-describe('wompiCardTokenizerRepository', () => {
+describe('externalGatewayCardTokenizerRepository', () => {
   beforeEach(() => {
-    resetWompiTokenizationKeyCacheForTests()
+    resetExternalGatewayTokenizationKeyCacheForTests()
     getMock.mockReset()
     postMock.mockReset()
   })
@@ -44,7 +44,7 @@ describe('wompiCardTokenizerRepository', () => {
     getMock.mockResolvedValue({ data: { data: { publicKey: await exportSPKI(publicKey) } } })
     postMock.mockResolvedValue({ data: { status: 'CREATED', data: { id: 'tok_stagtest_abc' } } })
 
-    const result = await wompiCardTokenizerRepository.tokenize(CARD)
+    const result = await externalGatewayCardTokenizerRepository.tokenize(CARD)
 
     expect(result._unsafeUnwrap()).toEqual({ id: 'tok_stagtest_abc' })
 
@@ -85,8 +85,8 @@ describe('wompiCardTokenizerRepository', () => {
     getMock.mockResolvedValue({ data: { data: { publicKey: await exportSPKI(publicKey) } } })
     postMock.mockResolvedValue({ data: { data: { id: 'tok_stagtest_abc' } } })
 
-    await wompiCardTokenizerRepository.tokenize(CARD)
-    await wompiCardTokenizerRepository.tokenize(CARD)
+    await externalGatewayCardTokenizerRepository.tokenize(CARD)
+    await externalGatewayCardTokenizerRepository.tokenize(CARD)
 
     expect(getMock).toHaveBeenCalledTimes(1)
     expect(postMock).toHaveBeenCalledTimes(2)
@@ -100,7 +100,7 @@ describe('wompiCardTokenizerRepository', () => {
     getMock.mockResolvedValue({ data: { data: { publicKey: await exportSPKI(publicKey) } } })
     postMock.mockRejectedValue(httpError(422))
 
-    const result = await wompiCardTokenizerRepository.tokenize(CARD)
+    const result = await externalGatewayCardTokenizerRepository.tokenize(CARD)
 
     const error = result._unsafeUnwrapErr()
     expect(error.code).toBe('CHECKOUT_CARD_TOKENIZATION_FAILED')
@@ -116,7 +116,7 @@ describe('wompiCardTokenizerRepository', () => {
     getMock.mockResolvedValue({ data: { data: { publicKey: await exportSPKI(publicKey) } } })
     postMock.mockRejectedValue(httpError(503))
 
-    const result = await wompiCardTokenizerRepository.tokenize(CARD)
+    const result = await externalGatewayCardTokenizerRepository.tokenize(CARD)
 
     expect(result._unsafeUnwrapErr().message).toBe(
       'Card provider is unavailable. Try again in a moment.',
@@ -131,7 +131,7 @@ describe('wompiCardTokenizerRepository', () => {
     getMock.mockResolvedValue({ data: { data: { publicKey: await exportSPKI(publicKey) } } })
     postMock.mockResolvedValue({ data: { data: { id: 'not-a-token' } } })
 
-    const result = await wompiCardTokenizerRepository.tokenize(CARD)
+    const result = await externalGatewayCardTokenizerRepository.tokenize(CARD)
 
     expect(result.isErr()).toBe(true)
   })

@@ -39,13 +39,13 @@ variable "api_image_uri" {
   type        = string
 }
 
-variable "wompi_origin_domain" {
-  description = "Wompi API hostname for CloudFront /wompi-api/* (required, no default: set it in terraform.tfvars)."
+variable "external_gateway_origin_domain" {
+  description = "ExternalGateway API hostname for CloudFront /external-gateway-api/* (required, no default: set it in terraform.tfvars)."
   type        = string
 }
 
-variable "wompi_origin_path" {
-  description = "Path prefix for the Wompi origin (required, no default: \"/v1\" on UAT, \"\" on production)."
+variable "external_gateway_origin_path" {
+  description = "Path prefix for the ExternalGateway origin (required, no default: \"/v1\" on UAT, \"\" on production)."
   type        = string
 }
 

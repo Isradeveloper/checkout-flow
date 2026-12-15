@@ -15,8 +15,8 @@ module "frontend" {
   # breaks the frontend's count-based /api behavior at plan time.
   api_origin_domain          = var.api_origin_domain
   api_origin_protocol_policy = var.api_origin_protocol_policy
-  wompi_origin_domain        = var.wompi_origin_domain
-  wompi_origin_path          = var.wompi_origin_path
+  external_gateway_origin_domain        = var.external_gateway_origin_domain
+  external_gateway_origin_path          = var.external_gateway_origin_path
 
   # Cheapest edge footprint; raise only if you need Asia/Oceania latency.
   price_class = "PriceClass_100"

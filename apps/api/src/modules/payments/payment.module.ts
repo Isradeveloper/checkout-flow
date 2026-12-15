@@ -21,7 +21,7 @@ import { PAYMENT_GATEWAY_PORT } from './application/ports/payment/payment-gatewa
 import { PayTransactionUseCase } from './application/use-cases/index.js';
 
 import { StubPaymentGateway } from './infrastructure/adapters/payment/stub.payment-gateway.js';
-import { WompiPaymentGateway } from './infrastructure/adapters/payment/wompi/wompi.payment-gateway.js';
+import { ExternalGatewayPaymentGateway } from './infrastructure/adapters/payment/external-gateway/external-gateway.payment-gateway.js';
 
 import { TransactionController } from './presentation/transaction.controller.js';
 
@@ -30,11 +30,11 @@ const paymentGatewayProvider = {
   inject: [PAYMENT_CONFIG],
   useFactory: (config: PaymentConfig) => {
     switch (config.mode) {
-      case PaymentGatewayMode.WOMPI:
-        if (!config.wompi) {
-          throw new Error('Wompi credentials are required.');
+      case PaymentGatewayMode.EXTERNAL_GATEWAY:
+        if (!config.externalGateway) {
+          throw new Error('ExternalGateway credentials are required.');
         }
-        return new WompiPaymentGateway(config.wompi);
+        return new ExternalGatewayPaymentGateway(config.externalGateway);
 
       case PaymentGatewayMode.STUB:
         return new StubPaymentGateway();

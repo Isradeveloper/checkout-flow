@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  computeWompiIntegritySignature,
-  toWompiAmountInCents,
-} from './wompi-integrity.js';
+  computeExternalGatewayIntegritySignature,
+  toExternalGatewayAmountInCents,
+} from './external-gateway-integrity.js';
 
-describe('computeWompiIntegritySignature', () => {
-  it('matches the SHA-256 example from Wompi docs', () => {
+describe('computeExternalGatewayIntegritySignature', () => {
+  it('matches the SHA-256 example from ExternalGateway docs', () => {
     const reference = 'sk8-438k4-xmxm392-sn2m';
     const amountInCents = 2_490_000;
     const currency = 'COP';
@@ -14,7 +14,7 @@ describe('computeWompiIntegritySignature', () => {
     // This is the hash that really is generated with the test data
     const expectedHash = 'd2848a273343d6043d6f168b1465cff66c02b955c2c55082e33533752f840045';
 
-    const actualSignature = computeWompiIntegritySignature({
+    const actualSignature = computeExternalGatewayIntegritySignature({
       reference,
       amountInCents,
       currency,
@@ -25,18 +25,18 @@ describe('computeWompiIntegritySignature', () => {
   });
 });
 
-describe('toWompiAmountInCents', () => {
+describe('toExternalGatewayAmountInCents', () => {
   it('converts COP major units to centavos', () => {
-    expect(toWompiAmountInCents(95_000)).toBe(9_500_000);
-    expect(toWompiAmountInCents(113_000)).toBe(11_300_000);
-    expect(toWompiAmountInCents(0)).toBe(0);
-    expect(toWompiAmountInCents(10.5)).toBe(1050);
+    expect(toExternalGatewayAmountInCents(95_000)).toBe(9_500_000);
+    expect(toExternalGatewayAmountInCents(113_000)).toBe(11_300_000);
+    expect(toExternalGatewayAmountInCents(0)).toBe(0);
+    expect(toExternalGatewayAmountInCents(10.5)).toBe(1050);
   });
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, -1])(
     'throws RangeError for %s',
     (amount) => {
-      expect(() => toWompiAmountInCents(amount)).toThrow(RangeError);
+      expect(() => toExternalGatewayAmountInCents(amount)).toThrow(RangeError);
     },
   );
 });

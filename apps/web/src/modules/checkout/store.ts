@@ -402,7 +402,7 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
         return
       }
 
-      // Wompi acceptance tokens are one-time per charge; bypass the TTL cache before paying.
+      // ExternalGateway acceptance tokens are one-time per charge; bypass the TTL cache before paying.
       await dispatch('loadAcceptanceTerms', { forceRefresh: true })
       if (!state.acceptanceTerms) {
         commit('setSubmittingOrder', false)

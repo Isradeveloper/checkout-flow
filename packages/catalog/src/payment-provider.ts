@@ -1,6 +1,6 @@
 export const PaymentProviderCode = {
   FAKE: 'FAKE',
-  WOMPI: 'WOMPI',
+  EXTERNAL_GATEWAY: 'EXTERNAL_GATEWAY',
 } as const;
 
 export type PaymentProviderCode =
@@ -12,7 +12,7 @@ export const PAYMENT_PROVIDERS = [
     name: 'Fake',
   },
   {
-    code: PaymentProviderCode.WOMPI,
-    name: 'Wompi',
+    code: PaymentProviderCode.EXTERNAL_GATEWAY,
+    name: 'ExternalGateway',
   },
 ] as const;

@@ -98,6 +98,14 @@ const paymentWithOrderInclude = {
   },
 } as const;
 
+/**
+ * Explicit budget for the bounded checkout transactions below. The Prisma
+ * default (5s) expired against the remote DB (P2028); these transactions do
+ * bounded work (locked product rows + a few writes), so 15s is a generous
+ * ceiling — tightening the work matters more than raising this further.
+ */
+const CHECKOUT_TRANSACTION_OPTIONS = { timeout: 15_000 } as const;
+
 @Injectable()
 export class PrismaOrderRepository extends OrderRepositoryPort {
   constructor(
@@ -110,9 +118,12 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
 
   releaseExpiredReservations(): ResultAsync<void, OrderError> {
     return ResultAsync.fromPromise(
-      this.prisma.$transaction(async (tx) => {
-        await releaseExpiredPendingReservations(tx);
-      }),
+      this.prisma.$transaction(
+        async (tx) => {
+          await releaseExpiredPendingReservations(tx);
+        },
+        CHECKOUT_TRANSACTION_OPTIONS,
+      ),
       (cause) => this.mapPersistenceError(cause),
     );
   }
@@ -530,51 +541,54 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
     command: PersistPendingOrderCommand,
   ): Promise<CreatePendingOrderResponse> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const existing = await this.findByIdempotencyKey(
-          tx,
-          command.idempotencyKey,
-          command.requestHash,
-        );
-        if (existing) {
-          return existing;
-        }
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const existing = await this.findByIdempotencyKey(
+            tx,
+            command.idempotencyKey,
+            command.requestHash,
+          );
+          if (existing) {
+            return existing;
+          }
 
-        const catalogs = await this.resolvePendingCatalogs(tx);
-        const customer = await upsertCustomerByIdentification(
-          tx,
-          command.customer,
-        );
-        const persistCommand = await this.lockAndRevalidateProducts(
-          tx,
-          command,
-        );
+          const catalogs = await this.resolvePendingCatalogs(tx);
+          const customer = await upsertCustomerByIdentification(
+            tx,
+            command.customer,
+          );
+          const persistCommand = await this.lockAndRevalidateProducts(
+            tx,
+            command,
+          );
 
-        const order = await this.createOrder(
-          tx,
-          persistCommand,
-          customer.id,
-          catalogs.orderStatusId,
-        );
-        const payment = await this.createPayment(tx, {
-          orderId: order.id,
-          amount: persistCommand.total,
-          currency: persistCommand.currency,
-          idempotencyKey: persistCommand.idempotencyKey,
-          requestHash: persistCommand.requestHash,
-        });
-        const transaction = await this.createTransaction(tx, {
-          paymentId: payment.id,
-          catalogs,
-        });
+          const order = await this.createOrder(
+            tx,
+            persistCommand,
+            customer.id,
+            catalogs.orderStatusId,
+          );
+          const payment = await this.createPayment(tx, {
+            orderId: order.id,
+            amount: persistCommand.total,
+            currency: persistCommand.currency,
+            idempotencyKey: persistCommand.idempotencyKey,
+            requestHash: persistCommand.requestHash,
+          });
+          const transaction = await this.createTransaction(tx, {
+            paymentId: payment.id,
+            catalogs,
+          });
 
-        return {
-          order: mapPrismaOrderToDomain(order),
-          payment: mapPrismaPaymentToDomain(payment),
-          transaction: mapPrismaTransactionToDomain(transaction),
-          replayed: false,
-        };
-      });
+          return {
+            order: mapPrismaOrderToDomain(order),
+            payment: mapPrismaPaymentToDomain(payment),
+            transaction: mapPrismaTransactionToDomain(transaction),
+            replayed: false,
+          };
+        },
+        CHECKOUT_TRANSACTION_OPTIONS,
+      );
     } catch (cause) {
       if (this.isIdempotencyConflict(cause)) {
         const existing = await this.findByIdempotencyKey(

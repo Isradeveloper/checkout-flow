@@ -42,13 +42,13 @@ variable "api_origin_protocol_policy" {
   }
 }
 
-variable "wompi_origin_domain" {
-  description = "Wompi API origin hostname for the /wompi-api/* behavior (required, no default: set it in terraform.tfvars — UAT host for staging keys, production host for prod keys). Empty disables the behavior and the front must use VITE_WOMPI_BASE_URL instead."
+variable "external_gateway_origin_domain" {
+  description = "ExternalGateway API origin hostname for the /external-gateway-api/* behavior (required, no default: set it in terraform.tfvars — UAT host for staging keys, production host for prod keys). Empty disables the behavior and the front must use VITE_EXTERNAL_GATEWAY_BASE_URL instead."
   type        = string
 }
 
-variable "wompi_origin_path" {
-  description = "Path prefix prepended to /wompi-api/* requests (required, no default: \"/v1\" on the UAT host, \"\" on the production host)."
+variable "external_gateway_origin_path" {
+  description = "Path prefix prepended to /external-gateway-api/* requests (required, no default: \"/v1\" on the UAT host, \"\" on the production host)."
   type        = string
 }
 

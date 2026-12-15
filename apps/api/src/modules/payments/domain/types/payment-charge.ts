@@ -2,7 +2,7 @@ import type { TransactionStatusCode } from '@checkout-flow/catalog';
 
 export type ChargePaymentCommand = {
   reference: string;
-  /** Wompi transaction id from a prior attempt; used to reconcile duplicate reference errors. */
+  /** ExternalGateway transaction id from a prior attempt; used to reconcile duplicate reference errors. */
   existingProviderRef?: string | null;
   amount: number;
   currency: string;

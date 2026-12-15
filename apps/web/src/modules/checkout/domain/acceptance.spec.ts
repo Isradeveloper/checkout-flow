@@ -12,11 +12,11 @@ function terms(overrides: Partial<AcceptanceTerms> = {}): AcceptanceTerms {
   return {
     endUserPolicy: {
       acceptanceToken: 'eyJ.policy',
-      permalink: 'https://wompi.co/terms.pdf',
+      permalink: 'https://external-gateway.example/terms.pdf',
     },
     personalDataAuth: {
       acceptanceToken: 'eyJ.personal',
-      permalink: 'https://wompi.co/personal.pdf',
+      permalink: 'https://external-gateway.example/personal.pdf',
     },
     fetchedAt: NOW,
     ...overrides,

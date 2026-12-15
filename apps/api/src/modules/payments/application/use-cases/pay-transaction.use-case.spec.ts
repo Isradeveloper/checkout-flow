@@ -27,7 +27,7 @@ import { PayTransactionUseCase } from './pay-transaction.use-case.js';
 const stubPaymentConfig: PaymentConfig = {
   requestedMode: PaymentGatewayMode.STUB,
   mode: PaymentGatewayMode.STUB,
-  wompi: null,
+  externalGateway: null,
   fallbackReason: null,
 };
 
@@ -108,7 +108,7 @@ const processingTransaction: Transaction = {
   paymentProvider: {
     id: 1,
     code: 'FAKE',
-    name: 'Wompi',
+    name: 'ExternalGateway',
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
   },
