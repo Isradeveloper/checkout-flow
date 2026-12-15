@@ -63,6 +63,28 @@ variable "price_class" {
   }
 }
 
+variable "origin_read_timeout" {
+  description = "CloudFront OriginReadTimeout in seconds (how long CloudFront waits for the API origin to send a response before returning 504). Valid range 1-60 by default, up to 180 with a Service Quotas increase. 60 avoids spurious timeouts when Aurora wakes from pause on the first request after idle."
+  type        = number
+  default     = 60
+
+  validation {
+    condition     = var.origin_read_timeout >= 1 && var.origin_read_timeout <= 60
+    error_message = "origin_read_timeout must be between 1 and 60 seconds (raise the CloudFront OriginReadTimeout quota to go beyond 60, up to 180)."
+  }
+}
+
+variable "origin_connection_timeout" {
+  description = "CloudFront connection timeout in seconds (how long to establish a TCP/TLS connection to the API origin). Valid range 1-10."
+  type        = number
+  default     = 10
+
+  validation {
+    condition     = var.origin_connection_timeout >= 1 && var.origin_connection_timeout <= 10
+    error_message = "origin_connection_timeout must be between 1 and 10 seconds."
+  }
+}
+
 variable "log_bucket_name" {
   description = "Optional S3 bucket (with ACL enabled) for CloudFront standard logs. Empty disables access logging."
   type        = string
