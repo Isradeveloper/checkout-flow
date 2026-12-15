@@ -17,7 +17,7 @@ Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable ad
 
 | Resource | Endpoint / Reference |
 | :--- | :--- |
-| 🌐 **Live Application** | `https://<cloudfront-distribution-domain>` *(see [§10.4](#104-initial-deployment-with-terraform) — `terraform output cloudfront_domain_name`)* |
+| 🌐 **Live Application** | `https://<cloudfront-distribution-domain>` *(see [§10.4](#104-initial-deployment-with-terraform-step-by-step) — `terraform output cloudfront_domain_name`)* |
 | 📦 **Repository** | [github.com/Isradeveloper/checkout-flow](https://github.com/Isradeveloper/checkout-flow) |
 | 🩺 **API Health Check** | `https://<cloudfront-distribution-domain>/api/health` → `{"status":"ok"}` |
 | 📚 **Swagger UI** | `https://<cloudfront-distribution-domain>/api/docs` *(vía proxy `/api`; configurable con `SWAGGER_API_URL` — ver [§6.2](#62-swagger--openapi))* |
@@ -64,7 +64,7 @@ Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable ad
 4. **Atomic Reservation & Charge:** The `requestPay` Vuex action dispatches `POST /orders` with an `Idempotency-Key` header (creating a `PENDING` order, `Payment`, and `Transaction` while **reserving stock**), followed by `POST /transactions/:uid/pay`. The API charges the payment port, updates the status to `APPROVED` or `DECLINED`, and either **commits** (decrements stock) or **releases** the reservation alongside creating the `Delivery` record in a single database transaction.
 5. **Result & Store Reset:** A confirmation modal displays the transaction outcome. On approval, the cart and checkout draft are cleared, the catalog refreshes with updated stock, and the user returns to `/`.
 
-**Key Resilience Mechanisms:**
+### Key Resilience Mechanisms
 - **Refresh Resilience:** Checkout progress is persisted in `sessionStorage` (`forma-checkout-draft`) containing delivery fields, active step, `holderName`, `expiry`, **last 4 digits**, brand, and installments—**never** the full card number or CVV. Card tokens and idempotency keys remain strictly in memory (Vuex state).
 - **Lazy Reservation Expiry:** `PENDING` orders hold inventory for **30 minutes** (`PENDING_RESERVATION_TTL_MS`). Expired reservations are lazily released when listing products or creating new orders (eliminating background cron overhead), generating a compensating `VOIDED` transaction.
 
@@ -152,7 +152,7 @@ EXTERNAL_GATEWAY_EVENTS_SECRET=<your-sandbox-events-secret>
 EXTERNAL_GATEWAY_BASE_URL=<your-gateway-sandbox-base-url>/v1
 ```
 
-**Sandbox Test Cards:**
+### Sandbox Test Cards
 
 | Card Number | Brand | Expected Outcome |
 | :--- | :--- | :--- |
@@ -247,7 +247,7 @@ infrastructure/               ◀── Driven Adapters
 
 **Railway Oriented Programming (ROP):** Use cases return `ResultAsync<T, E>` from `neverthrow` and chain operations via `.andThen()` and `.map()`. Controllers contain zero business logic—they simply map incoming DTOs to commands, invoke the use case, and translate the `Result` into an HTTP response via `unwrapResult`.
 
-**Payment Gateway Injection (`PAYMENT_GATEWAY_PORT`):**
+### Payment Gateway Injection (`PAYMENT_GATEWAY_PORT`)
 
 | `PAYMENT_GATEWAY` | Adapter Class | DB Provider | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -450,7 +450,9 @@ erDiagram
 | `transactions` | Gateway attempts | Stores only PCI-safe metadata (`provider_ref`, `installments`, `card_last4`, `card_exp_month`, `card_exp_year`) |
 | `deliveries` | Shipping details (1:1 order) | Inserted atomically inside the same DB transaction that finalizes payment |
 
-**Reference Seed Codes:** ID Types (`CC`, `CE`, `NIT`, `PP`) · Order Statuses (`PENDING`, `PAID`, `FAILED`, `CANCELLED`) · Transaction Statuses (`PENDING`, `APPROVED`, `DECLINED`, `VOIDED`, `ERROR`, `PROCESSING`) · Transaction Types (`PAYMENT`, `REFUND`) · Providers (`FAKE`, `EXTERNAL_GATEWAY`) · Currency (`COP`).
+### Reference Seed Codes
+
+ID Types (`CC`, `CE`, `NIT`, `PP`) · Order Statuses (`PENDING`, `PAID`, `FAILED`, `CANCELLED`) · Transaction Statuses (`PENDING`, `APPROVED`, `DECLINED`, `VOIDED`, `ERROR`, `PROCESSING`) · Transaction Types (`PAYMENT`, `REFUND`) · Providers (`FAKE`, `EXTERNAL_GATEWAY`) · Currency (`COP`).
 
 ---
 
@@ -473,7 +475,7 @@ erDiagram
 | `POST` | `/orders` | Create `PENDING` order | **Requires** `Idempotency-Key` header; reserves stock atomically |
 | `POST` | `/transactions/:uid/pay` | Execute card charge | Returns `200` with final transaction outcome (`APPROVED` / `DECLINED`) |
 
-**API Conventions:**
+### API Conventions
 - Global `ValidationPipe` configured with `whitelist: true`, `forbidNonWhitelisted: true`, and `transform: true` (unknown properties trigger `400 Bad Request`).
 - Standardized error payloads (`{ statusCode, error, message }`) mapped via domain error translators and `PrismaExceptionFilter`.
 - All monetary amounts use **COP** (`Decimal(12, 2)`).
@@ -613,8 +615,7 @@ A single HTTPS domain serves the SPA and proxies both backend and gateway APIs s
 - **Compute:** ECS Fargate (`0.25 vCPU`, `512 MiB` RAM) behind an internet-facing ALB with chained security groups (`CloudFront → ALB :80 → ECS :3000 → Aurora :5432`).
 - **Secrets:** Terraform provisions the AWS Secrets Manager container with placeholder values and `lifecycle { ignore_changes = [secret_string] }`, allowing live sandbox keys to be populated safely via the AWS Console without Terraform drift.
 
-<details>
-<summary><strong>10.4 Initial Deployment with Terraform (Step-by-Step)</strong></summary>
+### 10.4 Initial Deployment with Terraform (Step-by-Step)
 
 ```bash
 # 1. Create remote state S3 bucket (one-time setup)
@@ -656,8 +657,6 @@ terraform output
 
 > **First Boot Note:** ECS requires an image tag present in ECR to stabilize. Push an initial Docker image (or trigger `deploy-api.yml`) after step 4 so the first Fargate task transitions to `RUNNING`.
 
-</details>
-
 ---
 
 ## 11. CI/CD (GitHub Actions + OIDC)
@@ -688,7 +687,23 @@ Configure under **Settings → Secrets and variables → Actions → Variables**
 
 Unit and integration suites run on **Vitest** with **v8** coverage reporting.
 
-### 12.1 Coverage Summary
+### 12.1 Why Vitest and Not Jest
+
+**Vitest `5.1.2`** — pinned at the same version in `apps/api`, `apps/web`, and `@checkout-flow/validation` — was chosen over Jest because it fits this stack with almost no duplicated configuration: the monorepo is **ESM-first** (`"type": "module"` in every package) and the web app is built with **Vite 8**, whereas Jest would have required a parallel transform/config pipeline to achieve the same result.
+
+| Criterion | Vitest (chosen) | Jest (discarded) |
+| :--- | :--- | :--- |
+| Vue SFC + Vite reuse | `apps/web/vitest.config.ts` imports and merges the real `vite.config.ts` (`mergeConfig`), reusing the Vue plugin, Tailwind CSS plugin, and the `@` alias | Would need a separate `vue-jest`/`babel-jest` transform chain plus its own `moduleNameMapper` duplicating the Vite setup |
+| Native ESM | Runs `.ts` files as ESM out of the box, matching NestJS 12 and the `"type": "module"` packages | ESM support is still experimental (`--experimental-vm-modules`) and frequently needs workarounds for ESM-only dependencies |
+| TypeScript path aliases | Both API configs (`vitest.config.ts`, `vitest.config.e2e.ts`) use `resolve.tsconfigPaths: true`; the unit config also aliases the `#prisma` subpath import to the generated TypeScript source (`src/generated/prisma/client.ts`) instead of `dist/` | Would require `moduleNameMapper` entries mirroring `tsconfig.json` and a `ts-jest`/SWC transform |
+| DOM environment | `environment: 'jsdom'` declared inline in `apps/web/vitest.config.ts` | Requires the separate `jest-environment-jsdom` package since Jest 28 |
+| Coverage | `@vitest/coverage-v8` reports coverage from Node's native V8 instrumentation (no extra Istanbul/Babel instrumentation step); the web workspace enforces its 80% thresholds in `vitest.config.ts` | Default Istanbul coverage adds a source-instrumentation transform on top of the test transform |
+| Speed | Transpiles through the Vite pipeline with on-demand transforms and test rerun caching — relevant for a suite of **742 tests across 116 files** | Generally slower cold starts in ESM/TypeScript projects due to the additional transform layer |
+| Familiarity | Jest-compatible API (`describe`, `it`, `expect`, `beforeEach`); only the mock namespace changes (`vi.fn()` / `vi.mock()` instead of `jest.*`), and `globals: true` is enabled in the API configs | Native to NestJS default templates, but historically geared to CommonJS projects |
+
+In short: Jest is a mature, perfectly valid runner — and in a CommonJS NestJS project without Vite it would be a sensible default. Here, however, it would mean maintaining two build pipelines (Vite for the app, Jest/Babel for the tests), experimental ESM flags, and hand-mirrored alias/transform configuration for every workspace. Vitest removes that duplication: one runner, one Vite transform pipeline, and one coverage provider serve the API, the web app, and the shared validation package, which also keeps CI (`pnpm test` via Turbo, gating both deploy workflows) uniform.
+
+### 12.2 Coverage Summary
 
 | Workspace Package | Test Files | Total Tests | Statements | Branches | Functions | Lines |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -699,7 +714,7 @@ Unit and integration suites run on **Vitest** with **v8** coverage reporting.
 
 Both applications exceed the **80%** coverage target (`apps/web` enforces thresholds directly in `vitest.config.ts`).
 
-### 12.2 Running Tests
+### 12.3 Running Tests
 
 ```bash
 pnpm test                                        # Run all 742 tests via Turbo
@@ -745,13 +760,14 @@ curl http://localhost:3000/health
 | *"Card payments are not configured"* in UI | `VITE_EXTERNAL_GATEWAY_PUBLIC_KEY` is unset | Add it to `apps/web/.env` (local) or GitHub Variables (AWS) and rebuild |
 | Local tokenization returns `404` on `/external-gateway-api` | `VITE_EXTERNAL_GATEWAY_BASE_URL` is missing | Set `VITE_EXTERNAL_GATEWAY_BASE_URL` in `apps/web/.env` and restart Vite |
 | Product stock appears locked after abandoned checkout | Active 30-minute `PENDING` reservation | Wait 30 minutes or trigger `GET /products` / `POST /orders` to lazily release expired holds |
-| CloudFront `/api/*` serves `index.html` or `404` | `api_origin_domain` was left blank in `terraform.tfvars` | Complete step 5 in [§10.4](#104-initial-deployment-with-terraform) with the ALB DNS name |
+| CloudFront `/api/*` serves `index.html` or `404` | `api_origin_domain` was left blank in `terraform.tfvars` | Complete step 5 in [§10.4](#104-initial-deployment-with-terraform-step-by-step) with the ALB DNS name |
 
 ---
 
 ## 16. Key Architectural Decisions
 
 - **Symmetric Hexagonal Architecture + ROP:** Separating domain rules from NestJS, Vuex, and Prisma keeps business logic 100% pure and testable. Using `neverthrow` (`ResultAsync`) turns domain failures into explicit return types rather than untyped exceptions.
+- **Vitest over Jest for Testing:** Vitest (`5.1.2`, `@vitest/coverage-v8`) reuses the existing Vite pipeline (`apps/web/vitest.config.ts` merges `vite.config.ts`), runs native ESM/TypeScript with `tsconfigPaths` and the `#prisma` source alias in `apps/api`, and needs no separate `jest-environment-jsdom` or Istanbul instrumentation — see [§12.1](#121-why-vitest-and-not-jest).
 - **Same-Origin Edge Routing via CloudFront:** Routing `/api/*` and `/external-gateway-api/*` through CloudFront Functions eliminates CORS preflight latency and cross-origin cookie/header friction on the critical checkout path.
 - **Two-Phase Order & Payment Lifecycle:** Decoupling `POST /orders` (stock reservation) from `POST /transactions/:uid/pay` (gateway execution) ensures safe idempotent retries without risking double-sold inventory or orphaned charges.
 - **Zero-Cron Lazy Reservation Cleanup:** Evaluating reservation TTLs (`30 min`) during stock reads and order creation avoids infrastructure overhead while keeping inventory consistent.
