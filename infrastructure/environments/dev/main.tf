@@ -41,6 +41,7 @@ module "github_deploy" {
   environment = var.environment
 
   github_repo             = var.github_repo
+  github_environment      = var.github_environment
   web_bucket_name         = var.web_bucket_name
   api_ecr_repository_name = module.api.ecr_repository_name
   ecs_cluster_arn         = module.api.ecs_cluster_arn
