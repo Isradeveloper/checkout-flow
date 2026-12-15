@@ -1,5 +1,5 @@
 import { TransactionStatusCode } from '@checkout-flow/catalog';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ResultAsync, type ResultAsync as ResultAsyncType } from 'neverthrow';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -32,10 +32,43 @@ type ExternalGatewayTransaction = {
   id?: string;
   status?: string;
   status_message?: string | null;
+  payment_method?: {
+    extra?: {
+      last_four?: string | null;
+      exp_month?: string | number | null;
+      exp_year?: string | number | null;
+    } | null;
+    last_digits?: string | null;
+    exp_month?: string | number | null;
+    exp_year?: string | number | null;
+  } | null;
+};
+
+const normalizeCardLast4 = (value?: string | null): string | null => {
+  const trimmed = value?.trim();
+  return trimmed && /^\d{4}$/.test(trimmed) ? trimmed : null;
+};
+
+const normalizeExpiryPart = (value?: string | number | null): number | null => {
+  if (value === null || value === undefined) {
+    return null;
+  }
+
+  const parsed = typeof value === 'number' ? value : Number(value.trim());
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+};
+
+const safeStringify = (value: unknown): string => {
+  try {
+    return JSON.stringify(value) ?? 'undefined';
+  } catch {
+    return '[unserializable]';
+  }
 };
 
 @Injectable()
 export class ExternalGatewayPaymentGateway extends PaymentGatewayPort {
+  private readonly logger = new Logger(ExternalGatewayPaymentGateway.name);
   private readonly http: ExternalGatewayHttpClient;
 
   constructor(
@@ -109,18 +142,17 @@ export class ExternalGatewayPaymentGateway extends PaymentGatewayPort {
     }
 
     const transaction = created.data;
+    this.logger.log(
+      `ExternalGateway create response: ${safeStringify(created.data)}`,
+    );
     const providerRef = transaction?.id?.trim();
     if (!providerRef) {
       throw new Error('ExternalGateway transaction id missing from create response');
     }
 
     const initialStatus = transaction?.status?.trim() ?? '';
-    if (isExternalGatewayTerminalStatus(initialStatus)) {
-      return this.toChargeResult(
-        providerRef,
-        initialStatus,
-        transaction?.status_message,
-      );
+    if (isExternalGatewayTerminalStatus(initialStatus) && transaction) {
+      return this.toChargeResult(providerRef, transaction);
     }
 
     return this.pollUntilTerminal(providerRef);
@@ -139,12 +171,11 @@ export class ExternalGatewayPaymentGateway extends PaymentGatewayPort {
       );
 
       const status = polled.data?.status?.trim() ?? '';
-      if (isExternalGatewayTerminalStatus(status)) {
-        return this.toChargeResult(
-          providerRef,
-          status,
-          polled.data?.status_message,
+      if (isExternalGatewayTerminalStatus(status) && polled.data) {
+        this.logger.log(
+          `ExternalGateway polling terminal response for ${providerRef}: ${safeStringify(polled.data)}`,
         );
+        return this.toChargeResult(providerRef, polled.data);
       }
     }
 
@@ -157,9 +188,9 @@ export class ExternalGatewayPaymentGateway extends PaymentGatewayPort {
 
   private toChargeResult(
     providerRef: string,
-    externalGatewayStatus: string,
-    statusMessage?: string | null,
+    transaction: ExternalGatewayTransaction,
   ): PaymentChargeResult {
+    const externalGatewayStatus = transaction.status?.trim() ?? '';
     const mapped = mapExternalGatewayStatusToChargeResult(externalGatewayStatus);
     const status =
       mapped ??
@@ -168,17 +199,36 @@ export class ExternalGatewayPaymentGateway extends PaymentGatewayPort {
       })();
 
     const message =
-      statusMessage?.trim() ||
+      transaction.status_message?.trim() ||
       (status === TransactionStatusCode.APPROVED
         ? 'Payment approved'
         : status === TransactionStatusCode.DECLINED
           ? 'Payment declined'
           : 'Payment error');
 
+    const paymentMethod = transaction.payment_method;
+    // Real provider shape: payment_method.extra.last_four (no expiry on the transaction).
+    const cardLast4 =
+      normalizeCardLast4(paymentMethod?.extra?.last_four) ??
+      normalizeCardLast4(paymentMethod?.last_digits);
+    const cardExpMonth =
+      normalizeExpiryPart(paymentMethod?.extra?.exp_month) ??
+      normalizeExpiryPart(paymentMethod?.exp_month);
+    const cardExpYear =
+      normalizeExpiryPart(paymentMethod?.extra?.exp_year) ??
+      normalizeExpiryPart(paymentMethod?.exp_year);
+
+    this.logger.log(
+      `ExternalGateway mapped charge for ${providerRef}: status=${status} payment_method=${safeStringify(transaction.payment_method)} -> cardLast4=${cardLast4} cardExpMonth=${cardExpMonth} cardExpYear=${cardExpYear}`,
+    );
+
     return {
       status,
       providerRef,
       message,
+      cardLast4,
+      cardExpMonth,
+      cardExpYear,
     };
   }
 }

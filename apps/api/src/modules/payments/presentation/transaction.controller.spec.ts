@@ -41,7 +41,7 @@ const dto = {
 describe('TransactionController.pay', () => {
   it('delegates to use case with mapped command and returns response', async () => {
     const useCase = { execute: vi.fn().mockReturnValue(okAsync(paid)) };
-    const controller = new TransactionController(useCase as never);
+    const controller = new TransactionController(useCase as never, {} as never);
 
     const result = await controller.pay('tx-uid', dto as never);
 
@@ -51,6 +51,9 @@ describe('TransactionController.pay', () => {
       installments: 1,
       acceptanceToken: 'a',
       acceptPersonalAuth: 'b',
+      cardLast4: null,
+      cardExpMonth: null,
+      cardExpYear: null,
       delivery: expect.objectContaining({ identificationNumber: '123' }),
     });
     expect(result).toEqual({

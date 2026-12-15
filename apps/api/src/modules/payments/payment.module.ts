@@ -18,7 +18,10 @@ import {
 import { OrderModule } from '../orders/order.module.js';
 
 import { PAYMENT_GATEWAY_PORT } from './application/ports/payment/payment-gateway.port.js';
-import { PayTransactionUseCase } from './application/use-cases/index.js';
+import {
+  FindTransactionDetailByUidUseCase,
+  PayTransactionUseCase,
+} from './application/use-cases/index.js';
 
 import { StubPaymentGateway } from './infrastructure/adapters/payment/stub.payment-gateway.js';
 import { ExternalGatewayPaymentGateway } from './infrastructure/adapters/payment/external-gateway/external-gateway.payment-gateway.js';
@@ -69,6 +72,7 @@ class PaymentGatewayModeLogger implements OnModuleInit {
   providers: [
     paymentGatewayProvider,
     PayTransactionUseCase,
+    FindTransactionDetailByUidUseCase,
     PaymentGatewayModeLogger,
   ],
   exports: [PAYMENT_GATEWAY_PORT],

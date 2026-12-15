@@ -11,6 +11,9 @@ export const toPayTransactionCommand = (
   installments: dto.installments,
   acceptanceToken: dto.acceptanceToken,
   acceptPersonalAuth: dto.acceptPersonalAuth,
+  cardLast4: dto.cardLast4 ?? null,
+  cardExpMonth: dto.cardExpMonth ?? null,
+  cardExpYear: dto.cardExpYear ?? null,
   delivery: {
     firstName: dto.delivery.firstName,
     lastName: dto.delivery.lastName,

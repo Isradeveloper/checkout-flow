@@ -30,8 +30,8 @@ async function bootstrap() {
     .setVersion('1.0')
     .addTag('Products', 'Product catalog')
     .addTag('Customers', 'Customers')
-    .addTag('Orders', 'Pending order creation (checkout)')
-    .addTag('Payments', 'Transaction charging');
+    .addTag('Orders', 'Pending order creation (checkout), order detail and delivery reads')
+    .addTag('Payments', 'Transaction charging and transaction detail reads');
 
   if (envVars.SWAGGER_API_URL) {
     builder.addServer(envVars.SWAGGER_API_URL);

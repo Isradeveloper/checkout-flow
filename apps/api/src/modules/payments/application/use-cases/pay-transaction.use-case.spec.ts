@@ -39,6 +39,9 @@ class FakeOrderRepository extends OrderRepositoryPort {
   releasePaymentAttempt = vi.fn();
   saveProviderRefWhileProcessing = vi.fn();
   finalizePayment = vi.fn();
+  findDetailByUid = vi.fn();
+  findTransactionDetailByUid = vi.fn();
+  findPaid = vi.fn();
 }
 
 class FakePaymentGateway extends PaymentGatewayPort {

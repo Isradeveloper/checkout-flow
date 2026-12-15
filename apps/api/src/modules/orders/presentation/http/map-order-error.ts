@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   InternalServerErrorException,
@@ -23,7 +24,13 @@ export const mapOrderErrorToHttp = (error: OrderError): HttpException => {
         code: error.code,
       });
     case OrderErrorCode.TRANSACTION_NOT_FOUND:
+    case OrderErrorCode.ORDER_NOT_FOUND:
       return new NotFoundException({
+        message: error.message,
+        code: error.code,
+      });
+    case OrderErrorCode.INVALID_PAGINATION:
+      return new BadRequestException({
         message: error.message,
         code: error.code,
       });

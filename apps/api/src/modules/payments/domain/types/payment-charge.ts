@@ -22,4 +22,8 @@ export type PaymentChargeResult = {
   status: PaymentChargeStatus;
   providerRef: string;
   message: string;
+  /** Masked card metadata returned by the provider — never PAN/CVV. */
+  cardLast4?: string | null;
+  cardExpMonth?: number | null;
+  cardExpYear?: number | null;
 };

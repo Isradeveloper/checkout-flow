@@ -32,6 +32,9 @@ describe('toPayTransactionCommand', () => {
       installments: 3,
       acceptanceToken: 'a',
       acceptPersonalAuth: 'b',
+      cardLast4: null,
+      cardExpMonth: null,
+      cardExpYear: null,
       delivery: {
         firstName: 'Ana',
         lastName: 'Perez',
@@ -46,6 +49,32 @@ describe('toPayTransactionCommand', () => {
         country: null,
       },
     });
+  });
+
+  it('maps masked card metadata when present', () => {
+    const command = toPayTransactionCommand('tx-uid', {
+      cardToken: 'tok_x',
+      installments: 1,
+      acceptanceToken: 'a',
+      acceptPersonalAuth: 'b',
+      cardLast4: '4242',
+      cardExpMonth: 12,
+      cardExpYear: 2030,
+      delivery: {
+        firstName: 'Ana',
+        lastName: 'Perez',
+        email: 'ana@mail.com',
+        phone: '+573001234567',
+        identificationTypeCode: 'CC',
+        identificationNumber: '123',
+        address: 'Calle 1',
+        city: 'Bogota',
+      },
+    } as never);
+
+    expect(command.cardLast4).toBe('4242');
+    expect(command.cardExpMonth).toBe(12);
+    expect(command.cardExpYear).toBe(2030);
   });
 });
 

@@ -13,14 +13,14 @@
 
 Full-stack e-commerce monorepo featuring a **Vue 3 + Vuex 4** SPA (catalog, cart, and a 5-step checkout wizard) and a **NestJS + PostgreSQL** API. Both applications are engineered using **Hexagonal Architecture (Ports & Adapters)** and **Railway Oriented Programming (ROP)** via `neverthrow`. 
 
-Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable adapters: a deterministic **stub adapter** for local development/testing and a **sandbox gateway** proxied same-origin through **AWS CloudFront** (`/external-gateway-api/*`).
+Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable adapters: a deterministic **stub adapter** for local development/testing and a **sandbox gateway** proxied same-origin through **AWS CloudFront** (`/external-gateway-api/`*).
 
-| Resource | Endpoint / Reference |
-| :--- | :--- |
-| 🌐 **Live Application** | `https://<cloudfront-distribution-domain>` *(see [§10.4](#104-initial-deployment-with-terraform-step-by-step) — `terraform output cloudfront_domain_name`)* |
-| 📦 **Repository** | [github.com/Isradeveloper/checkout-flow](https://github.com/Isradeveloper/checkout-flow) |
-| 🩺 **API Health Check** | `https://<cloudfront-distribution-domain>/api/health` → `{"status":"ok"}` |
-| 📚 **Swagger UI** | `https://<cloudfront-distribution-domain>/api/docs` *(vía proxy `/api`; configurable con `SWAGGER_API_URL` — ver [§6.2](#62-swagger--openapi))* |
+| Resource                | Endpoint / Reference                                                                     |
+| :---------------------- | :--------------------------------------------------------------------------------------- |
+| 🌐 **Live Application** | `https://d1byyzvcrtkfci.cloudfront.net`                                                  |
+| 📦 **Repository**       | [github.com/Isradeveloper/checkout-flow](https://github.com/Isradeveloper/checkout-flow) |
+| 🩺 **API Health Check** | `https://d1byyzvcrtkfci.cloudfront.net/api/health`                                       |
+| 📚 **Swagger UI**       | `https://d1byyzvcrtkfci.cloudfront.net/api/docs`                                         |
 
 > **Sandbox Environment:** All payment flows execute against the gateway's test environment—no real money is processed. Public keys are injected at build time, while private credentials reside strictly in **AWS Secrets Manager** (see [§7](#7-environment-variables) and [§10](#10-aws-infrastructure-terraform)).
 
@@ -65,6 +65,7 @@ Payments are decoupled behind a `PaymentGatewayPort` with two interchangeable ad
 5. **Result & Store Reset:** A confirmation modal displays the transaction outcome. On approval, the cart and checkout draft are cleared, the catalog refreshes with updated stock, and the user returns to `/`.
 
 ### Key Resilience Mechanisms
+
 - **Refresh Resilience:** Checkout progress is persisted in `sessionStorage` (`forma-checkout-draft`) containing delivery fields, active step, `holderName`, `expiry`, **last 4 digits**, brand, and installments—**never** the full card number or CVV. Card tokens and idempotency keys remain strictly in memory (Vuex state).
 - **Lazy Reservation Expiry:** `PENDING` orders hold inventory for **30 minutes** (`PENDING_RESERVATION_TTL_MS`). Expired reservations are lazily released when listing products or creating new orders (eliminating background cron overhead), generating a compensating `VOIDED` transaction.
 
@@ -259,14 +260,14 @@ infrastructure/               ◀── Driven Adapters
 ### 4.2 Frontend Layering (`apps/web/src/modules/<module>/`)
 
 - **Presentation:** Vue 3 `<script setup>` pages and modal components.
-- **Vuex Store (`store.ts`):** Orchestrates actions, commits mutations, triggers toast notifications, and manages `sessionStorage` persistence.
+- **Vuex Store (**`store.ts`**):** Orchestrates actions, commits mutations, triggers toast notifications, and manages `sessionStorage` persistence.
 - **Application:** Pure use cases (`TokenizeCardUseCase`, `PlaceOrderAndPayUseCase`) operating against `CardTokenizerPort` and `CheckoutPaymentPort`.
 - **Infrastructure:** Axios repositories targeting `/api` and `/external-gateway-api`, plus `jose` JWE encryption (`RSA-OAEP-256` / `A256GCM`).
 
 ### 4.3 Shared Workspace Packages
 
-- **`@checkout-flow/catalog`:** Single source of truth for fees (`CHECKOUT_BASE_FEE = 5000`, `CHECKOUT_DELIVERY_FEE = 8000`), total calculations, status/provider codes, countries, ID types, and stub test cards.
-- **`@checkout-flow/validation`:** Shared Visa/Mastercard BIN detection, Luhn checksum validation, expiry parsing, and phone formatting rules.
+- `@checkout-flow/catalog`**:** Single source of truth for fees (`CHECKOUT_BASE_FEE = 5000`, `CHECKOUT_DELIVERY_FEE = 8000`), total calculations, status/provider codes, countries, ID types, and stub test cards.
+- `@checkout-flow/validation`**:** Shared Visa/Mastercard BIN detection, Luhn checksum validation, expiry parsing, and phone formatting rules.
 
 ### 4.4 End-to-End Payment Sequence
 
@@ -301,8 +302,7 @@ sequenceDiagram
 
 PostgreSQL (Aurora Serverless v2 in AWS; `postgres:16-alpine` locally) managed via **Prisma 7** (`apps/api/prisma/schema.prisma`). Every table uses an internal `SERIAL` primary key (`id`) paired with a public UUID (`uid`), timestamps (`created_at`, `updated_at`), and `snake_case` column mappings.
 
-<details>
-<summary><strong>View Full Entity-Relationship Diagram (Mermaid)</strong></summary>
+**View Full Entity-Relationship Diagram (Mermaid)**
 
 ```mermaid
 erDiagram
@@ -436,7 +436,7 @@ erDiagram
     }
 ```
 
-</details>
+
 
 ### Core Tables & Business Rules
 
@@ -459,7 +459,7 @@ ID Types (`CC`, `CE`, `NIT`, `PP`) · Order Statuses (`PENDING`, `PAID`, `FAILED
 ## 6. REST API & Swagger
 
 - **Local Base URL:** `http://localhost:3000`
-- **Production Base URL:** `https://<cloudfront-distribution-domain>/api` *(CloudFront strips the `/api` prefix before forwarding to NestJS)*
+- **Production Base URL:** `https://d1byyzvcrtkfci.cloudfront.net/api`
 
 ### 6.1 Endpoints
 
@@ -473,28 +473,31 @@ ID Types (`CC`, `CE`, `NIT`, `PP`) · Order Statuses (`PENDING`, `PAID`, `FAILED
 | `DELETE` | `/products/:uid` | Delete product | Soft delete (`deleted_at`) |
 | `POST` | `/customers` | Upsert customer | Matches on `(identificationType, identificationNumber)` |
 | `POST` | `/orders` | Create `PENDING` order | **Requires** `Idempotency-Key` header; reserves stock atomically |
+| `GET` | `/orders/paid?page=1&pageSize=10` | Paid orders list | Every order with `OrderStatusCode.PAID`, newest first, paginated like `/products` |
+| `GET` | `/orders/:uid` | Order detail | Full customer (incl. identification type), items, totals, payment, **all** transactions (latest first) and delivery (when assigned); `404` when unknown |
 | `POST` | `/transactions/:uid/pay` | Execute card charge | Returns `200` with final transaction outcome (`APPROVED` / `DECLINED`) |
+| `GET` | `/transactions/:uid` | Transaction detail | Status, provider reference, masked card (`last4`/expiry), linked order + payment amount; `404` when unknown |
 
 ### API Conventions
+
 - Global `ValidationPipe` configured with `whitelist: true`, `forbidNonWhitelisted: true`, and `transform: true` (unknown properties trigger `400 Bad Request`).
 - Standardized error payloads (`{ statusCode, error, message }`) mapped via domain error translators and `PrismaExceptionFilter`.
 - All monetary amounts use **COP** (`Decimal(12, 2)`).
 
 ### 6.2 Swagger / OpenAPI
 
-Interactive documentation is available locally at **`http://localhost:3000/docs`** (`Forma API v1.0`) and in production at **`https://<cloudfront-distribution-domain>/api/docs`** through the same-origin CloudFront proxy. The URL Swagger executes against is configurable with **`SWAGGER_API_URL`** (OpenAPI `servers`):
+Interactive documentation is available locally at `http://localhost:3000/docs` (`Forma API v1.0`) and in production at `https://d1byyzvcrtkfci.cloudfront.net/api/docs`
 
 ```dotenv
-# apps/api/.env — public base URL (proxy prefix INCLUDED)
-SWAGGER_API_URL=https://<cloudfront-distribution-domain>/api
+SWAGGER_API_URL=
 ```
 
-| `SWAGGER_API_URL` | OpenAPI `servers` | "Try it out" hits |
-| :--- | :--- | :--- |
-| *(unset)* | `http://localhost:3000` | Direct to Nest (local, no proxy) |
-| `https://<cloudfront-domain>/api` | that exact URL | `https://<cloudfront-domain>/api/products` → CloudFront strips `/api` → ALB → Nest |
+| `SWAGGER_API_URL`                 | OpenAPI `servers`       | "Try it out" hits                          |
+| :-------------------------------- | :---------------------- | :----------------------------------------- |
+| *(unset)*                         | `http://localhost:3000` | Direct to Nest (local, no proxy)           |
+| `https://<cloudfront-domain>/api` | that exact URL          | `https://<cloudfront-domain>/api/products` |
 
-> **Why not `setGlobalPrefix('api')`:** the `/api` segment exists only at the edge (Vite dev proxy locally, CloudFront Function in production). A global prefix would also prefix `/health` and break the ALB target-group probe. The proxy is declared via `SWAGGER_API_URL` / OpenAPI `servers` instead. In production the value lives in **AWS Secrets Manager** (`checkout-flow-dev/api` → `SWAGGER_API_URL`, seeded by Terraform from the CloudFront domain + `/api`; see [§10.3](#103-compute--database-api-module)).
+> **Why not** `setGlobalPrefix('api')`**:** the `/api` segment exists only at the edge (Vite dev proxy locally, CloudFront Function in production). A global prefix would also prefix `/health` and break the ALB target-group probe. The proxy is declared via `SWAGGER_API_URL` / OpenAPI `servers` instead. In production the value lives in **AWS Secrets Manager** (`checkout-flow-dev/api` → `SWAGGER_API_URL`, seeded by Terraform from the CloudFront domain + `/api`; see [§10.3](#103-compute--database-api-module)).
 
 ---
 
@@ -556,7 +559,7 @@ When `PAYMENT_GATEWAY=stub`, `StubPaymentGateway` resolves charges deterministic
 
 ## 10. AWS Infrastructure (Terraform)
 
-All cloud resources for the `dev` environment are provisioned in **`us-east-2`** (with global CloudFront edge locations) via Terraform (`infrastructure/`). Remote state is stored in S3 (`checkout-flow-tfstate`) with native state locking.
+All cloud resources for the `dev` environment are provisioned in `us-east-2` (with global CloudFront edge locations) via Terraform (`infrastructure/`). Remote state is stored in S3 (`checkout-flow-tfstate`) with native state locking.
 
 ### 10.1 Cloud Architecture
 
@@ -663,10 +666,10 @@ terraform output
 
 Two path-filtered workflows automate testing and deployments on pushes to `main`. Both enforce **tests before deployment** (`needs: test`) and authenticate with AWS using short-lived **OIDC tokens** (`checkout-flow-dev-github-deploy` IAM role)—zero long-lived AWS credentials are stored in GitHub.
 
-| Workflow | Trigger Paths | Verification Job | Deployment Job |
-| :--- | :--- | :--- | :--- |
-| **`deploy-web.yml`** | `apps/web/**`, `packages/**`, lockfiles | Vitest + v8 coverage thresholds | Vite production build → `aws s3 sync` → CloudFront `/*` invalidation |
-| **`deploy-api.yml`** | `apps/api/**`, `packages/**`, lockfiles | Vitest unit suite (stub gateway) | Multi-stage Docker build → ECR push (`:<sha>`, `:latest`) → ECS task rollout & stability wait |
+| Workflow         | Trigger Paths                           | Verification Job                 | Deployment Job                                                                                |
+| :--------------- | :-------------------------------------- | :------------------------------- | :-------------------------------------------------------------------------------------------- |
+| `deploy-web.yml` | `apps/web/**`, `packages/**`, lockfiles | Vitest + v8 coverage thresholds  | Vite production build → `aws s3 sync` → CloudFront `/*` invalidation                          |
+| `deploy-api.yml` | `apps/api/**`, `packages/**`, lockfiles | Vitest unit suite (stub gateway) | Multi-stage Docker build → ECR push (`:<sha>`, `:latest`) → ECS task rollout & stability wait |
 
 ### Required GitHub Repository Variables
 
@@ -689,7 +692,7 @@ Unit and integration suites run on **Vitest** with **v8** coverage reporting.
 
 ### 12.1 Why Vitest and Not Jest
 
-**Vitest `5.1.2`** — pinned at the same version in `apps/api`, `apps/web`, and `@checkout-flow/validation` — was chosen over Jest because it fits this stack with almost no duplicated configuration: the monorepo is **ESM-first** (`"type": "module"` in every package) and the web app is built with **Vite 8**, whereas Jest would have required a parallel transform/config pipeline to achieve the same result.
+**Vitest** `5.1.2` — pinned at the same version in `apps/api`, `apps/web`, and `@checkout-flow/validation` — was chosen over Jest because it fits this stack with almost no duplicated configuration: the monorepo is **ESM-first** (`"type": "module"` in every package) and the web app is built with **Vite 8**, whereas Jest would have required a parallel transform/config pipeline to achieve the same result.
 
 | Criterion | Vitest (chosen) | Jest (discarded) |
 | :--- | :--- | :--- |
@@ -698,7 +701,7 @@ Unit and integration suites run on **Vitest** with **v8** coverage reporting.
 | TypeScript path aliases | Both API configs (`vitest.config.ts`, `vitest.config.e2e.ts`) use `resolve.tsconfigPaths: true`; the unit config also aliases the `#prisma` subpath import to the generated TypeScript source (`src/generated/prisma/client.ts`) instead of `dist/` | Would require `moduleNameMapper` entries mirroring `tsconfig.json` and a `ts-jest`/SWC transform |
 | DOM environment | `environment: 'jsdom'` declared inline in `apps/web/vitest.config.ts` | Requires the separate `jest-environment-jsdom` package since Jest 28 |
 | Coverage | `@vitest/coverage-v8` reports coverage from Node's native V8 instrumentation (no extra Istanbul/Babel instrumentation step); the web workspace enforces its 80% thresholds in `vitest.config.ts` | Default Istanbul coverage adds a source-instrumentation transform on top of the test transform |
-| Speed | Transpiles through the Vite pipeline with on-demand transforms and test rerun caching — relevant for a suite of **742 tests across 116 files** | Generally slower cold starts in ESM/TypeScript projects due to the additional transform layer |
+| Speed | Transpiles through the Vite pipeline with on-demand transforms and test rerun caching — relevant for a suite of **808 tests across 128 files** | Generally slower cold starts in ESM/TypeScript projects due to the additional transform layer |
 | Familiarity | Jest-compatible API (`describe`, `it`, `expect`, `beforeEach`); only the mock namespace changes (`vi.fn()` / `vi.mock()` instead of `jest.*`), and `globals: true` is enabled in the API configs | Native to NestJS default templates, but historically geared to CommonJS projects |
 
 In short: Jest is a mature, perfectly valid runner — and in a CommonJS NestJS project without Vite it would be a sensible default. Here, however, it would mean maintaining two build pipelines (Vite for the app, Jest/Babel for the tests), experimental ESM flags, and hand-mirrored alias/transform configuration for every workspace. Vitest removes that duplication: one runner, one Vite transform pipeline, and one coverage provider serve the API, the web app, and the shared validation package, which also keeps CI (`pnpm test` via Turbo, gating both deploy workflows) uniform.
@@ -707,17 +710,17 @@ In short: Jest is a mature, perfectly valid runner — and in a CommonJS NestJS 
 
 | Workspace Package | Test Files | Total Tests | Statements | Branches | Functions | Lines |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `apps/api` | 59 | **345** | **98.77%** | 93.23% | 98.07% | 98.74% |
+| `apps/api` | 71 | **400** | **98.25%** | 90.05% | 96.73% | 98.20% |
 | `apps/web` | 52 | **337** | **88.43%** | 87.68% | 84.07% | 88.28% |
-| `@checkout-flow/validation` | 5 | **60** | **94.28%** | 83.87% | 100% | 100% |
-| **Total** | **116** | **742** | — | — | — | — |
+| `@checkout-flow/validation` | 5 | **65** | **94.28%** | 83.87% | 100% | 100% |
+| **Total** | **128** | **808** | — | — | — | — |
 
 Both applications exceed the **80%** coverage target (`apps/web` enforces thresholds directly in `vitest.config.ts`).
 
 ### 12.3 Running Tests
 
 ```bash
-pnpm test                                        # Run all 742 tests via Turbo
+pnpm test                                        # Run all 808 tests via Turbo
 pnpm --filter api run test:cov                   # API unit tests + v8 coverage
 pnpm --filter api run test:e2e                   # API end-to-end tests
 pnpm --filter web run test:coverage              # Web unit tests + HTML coverage report
@@ -746,7 +749,7 @@ docker run --rm -p 3000:3000 --env-file apps/api/.env checkout-flow-api
 curl http://localhost:3000/health
 ```
 
-*(Or run both PostgreSQL and the API together via `docker compose up --build db api`.)*
+*(Or run both PostgreSQL and the API together via* `docker compose up --build db api`*.)*
 
 ---
 
@@ -768,7 +771,7 @@ curl http://localhost:3000/health
 
 - **Symmetric Hexagonal Architecture + ROP:** Separating domain rules from NestJS, Vuex, and Prisma keeps business logic 100% pure and testable. Using `neverthrow` (`ResultAsync`) turns domain failures into explicit return types rather than untyped exceptions.
 - **Vitest over Jest for Testing:** Vitest (`5.1.2`, `@vitest/coverage-v8`) reuses the existing Vite pipeline (`apps/web/vitest.config.ts` merges `vite.config.ts`), runs native ESM/TypeScript with `tsconfigPaths` and the `#prisma` source alias in `apps/api`, and needs no separate `jest-environment-jsdom` or Istanbul instrumentation — see [§12.1](#121-why-vitest-and-not-jest).
-- **Same-Origin Edge Routing via CloudFront:** Routing `/api/*` and `/external-gateway-api/*` through CloudFront Functions eliminates CORS preflight latency and cross-origin cookie/header friction on the critical checkout path.
+- **Same-Origin Edge Routing via CloudFront:** Routing `/api/`* and `/external-gateway-api/*` through CloudFront Functions eliminates CORS preflight latency and cross-origin cookie/header friction on the critical checkout path.
 - **Two-Phase Order & Payment Lifecycle:** Decoupling `POST /orders` (stock reservation) from `POST /transactions/:uid/pay` (gateway execution) ensures safe idempotent retries without risking double-sold inventory or orphaned charges.
 - **Zero-Cron Lazy Reservation Cleanup:** Evaluating reservation TTLs (`30 min`) during stock reads and order creation avoids infrastructure overhead while keeping inventory consistent.
 - **Cost-Optimized Cloud Footprint:** Aurora Serverless v2 auto-pause (`0 ACU`), single-task Fargate (`256/512`), and S3/CloudFront hosting keep idle cloud costs near zero while preserving production-grade deployment patterns.

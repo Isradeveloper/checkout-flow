@@ -1,3 +1,5 @@
+export * from './delivery.entity.js';
+export * from './order-customer.entity.js';
 export * from './order-item.entity.js';
 export * from './order-status.entity.js';
 export * from './order.entity.js';

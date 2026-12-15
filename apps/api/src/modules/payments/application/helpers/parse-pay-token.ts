@@ -57,9 +57,9 @@ export const parsePayToken = (
     },
     card: {
       installments: command.installments,
-      cardLast4: null,
-      cardExpMonth: null,
-      cardExpYear: null,
+      cardLast4: command.cardLast4 ?? null,
+      cardExpMonth: command.cardExpMonth ?? null,
+      cardExpYear: command.cardExpYear ?? null,
     },
   });
 };

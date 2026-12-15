@@ -44,6 +44,7 @@ describe('ExternalGatewayPaymentGateway', () => {
           id: '01-1531231271-19365',
           status: 'APPROVED',
           status_message: 'Aprobada',
+          payment_method: { type: 'CARD', extra: { last_four: '4242' }, installments: 1 },
         },
       }),
     };
@@ -61,6 +62,9 @@ describe('ExternalGatewayPaymentGateway', () => {
         status: TransactionStatusCode.APPROVED,
         providerRef: '01-1531231271-19365',
         message: 'Aprobada',
+        cardLast4: '4242',
+        cardExpMonth: null,
+        cardExpYear: null,
       });
     }
 
@@ -290,6 +294,53 @@ describe('ExternalGatewayPaymentGateway', () => {
     expect(result.isOk()).toBe(true);
     if (result.isOk()) {
       expect(result.value.message).toBe('Payment approved');
+    }
+  });
+
+  it('maps payment_method metadata on terminal create response', async () => {
+    const http: ExternalGatewayHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: {
+          id: 'ok-id',
+          status: 'APPROVED',
+          payment_method: { type: 'CARD', extra: { last_four: '1234', exp_month: 9, exp_year: 2031 } },
+        },
+      }),
+      get: vi.fn(),
+    };
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
+
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.cardLast4).toBe('1234');
+      expect(result.value.cardExpMonth).toBe(9);
+      expect(result.value.cardExpYear).toBe(2031);
+    }
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it('normalizes invalid payment_method metadata to nulls', async () => {
+    const http: ExternalGatewayHttpClient = {
+      post: vi.fn().mockResolvedValue({
+        data: {
+          id: 'ok-id',
+          status: 'DECLINED',
+          payment_method: { type: 'CARD', extra: { last_four: '12ab', exp_month: 'x', exp_year: '' } },
+        },
+      }),
+      get: vi.fn(),
+    };
+    const gateway = createExternalGatewayPaymentGateway(credentials, http);
+
+    const result = await gateway.charge(baseCommand);
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.cardLast4).toBeNull();
+      expect(result.value.cardExpMonth).toBeNull();
+      expect(result.value.cardExpYear).toBeNull();
     }
   });
 
