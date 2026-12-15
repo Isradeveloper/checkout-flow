@@ -79,10 +79,16 @@ data "aws_iam_policy_document" "github_deploy_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
+    # Jobs with an `environment:` claim get sub "...:environment:<name>"
+    # (with numeric owner/repo ids), which does NOT match "repo:<name>:*".
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values = [
+        "repo:${var.github_repo}:ref:refs/heads/main",
+        "repo:${var.github_repo}:environment:Test",
+        "repo:${var.github_repo}:workflow_dispatch",
+      ]
     }
   }
 }
