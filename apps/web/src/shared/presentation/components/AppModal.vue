@@ -18,11 +18,22 @@ const props = withDefaults(
     description?: string
     class?: HTMLAttributes['class']
     showCloseButton?: boolean
+    /** When true, Escape and outside interactions cannot dismiss the modal. */
+    preventClose?: boolean
   }>(),
   {
     showCloseButton: true,
+    preventClose: false,
   },
 )
+
+function onEscapeKeyDown(event: Event) {
+  if (props.preventClose) event.preventDefault()
+}
+
+function onInteractOutside(event: Event) {
+  if (props.preventClose) event.preventDefault()
+}
 </script>
 
 <template>
@@ -34,7 +45,9 @@ const props = withDefaults(
           props.class,
         )
       "
-      :show-close-button="showCloseButton"
+      :show-close-button="showCloseButton && !preventClose"
+      @escape-key-down="onEscapeKeyDown"
+      @interact-outside="onInteractOutside"
     >
       <DialogHeader
         v-if="title || $slots.title"

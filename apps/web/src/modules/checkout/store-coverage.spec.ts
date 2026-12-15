@@ -146,12 +146,38 @@ describe('checkout store — initial state', () => {
     const state = store.state.checkout
     expect(state.step).toBe('summary')
     expect(state.formStep).toBe('card')
-    expect(state.isModalOpen).toBe(false)
+    // PAN/CVV are session-only: the card is empty after a reload, so reopen the
+    // payment modal on the card step instead of stranding the summary.
+    expect(state.isModalOpen).toBe(true)
     expect(state.cardLast4).toBe('1111')
     expect(state.cardBrand).toBe('visa')
     expect(state.isDeliveryValid).toBe(true)
     expect(state.draft.card.number).toBe('')
     expect(state.draft.card.cvv).toBe('')
+  })
+
+  it('reopens the payment modal on the card step when restoring a summary with an empty card', () => {
+    mocks.getCheckoutDraft.mockReturnValue(
+      ok({
+        delivery: { ...validDelivery()._unsafeUnwrap(), state: null, zip: null },
+        card: {
+          holderName: 'Ada Lovelace',
+          expiry: '12/35',
+          last4: '1111',
+          brand: 'visa',
+          installments: 1,
+        },
+        step: 'summary',
+        formStep: 'delivery',
+        isModalOpen: false,
+      }),
+    )
+    const store = makeStore()
+    const state = store.state.checkout
+    expect(state.step).toBe('summary')
+    expect(state.formStep).toBe('card')
+    expect(state.isModalOpen).toBe(true)
+    expect(state.cardToken).toBeNull()
   })
 
   it('keeps the form step and modal open when restoring a form draft', () => {
@@ -329,6 +355,29 @@ describe('checkout store — form flow', () => {
     store.commit('checkout/setModalOpen', true)
     await store.dispatch('checkout/closeModal')
     expect(store.state.checkout.step).toBe('summary')
+  })
+
+  it('closeModal is a no-op while the card is tokenizing', async () => {
+    const store = makeStore()
+    store.commit('checkout/setStep', 'form')
+    store.commit('checkout/setModalOpen', true)
+    store.commit('checkout/setTokenizingCard', true)
+
+    await store.dispatch('checkout/closeModal')
+
+    expect(store.state.checkout.isModalOpen).toBe(true)
+    expect(store.state.checkout.step).toBe('form')
+  })
+
+  it('editCheckout is a no-op while the card is tokenizing', async () => {
+    const store = makeStore()
+    store.commit('checkout/setStep', 'summary')
+    store.commit('checkout/setTokenizingCard', true)
+
+    await store.dispatch('checkout/editCheckout', 'card')
+
+    expect(store.state.checkout.formStep).toBe('delivery')
+    expect(store.state.checkout.isModalOpen).toBe(false)
   })
 
   it('leaveSummary only acts from summary/form', async () => {

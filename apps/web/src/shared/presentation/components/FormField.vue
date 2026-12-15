@@ -18,12 +18,14 @@ const props = withDefaults(
     placeholder?: string
     autocomplete?: string
     maxlength?: number
+    disabled?: boolean
     class?: HTMLAttributes['class']
   }>(),
   {
     type: 'text',
     required: false,
     optional: false,
+    disabled: false,
   },
 )
 
@@ -61,6 +63,7 @@ function onUpdate(value: string | number) {
         :placeholder="placeholder"
         :autocomplete="autocomplete"
         :maxlength="maxlength"
+        :disabled="disabled"
         :aria-invalid="hasError"
         :aria-describedby="hasError ? errorId : undefined"
         :class="hasTrailing ? 'pr-12' : undefined"

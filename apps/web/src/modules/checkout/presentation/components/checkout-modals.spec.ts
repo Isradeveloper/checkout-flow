@@ -112,6 +112,29 @@ describe('CheckoutPaymentModal', () => {
     expect(await bodyTextAfterTick()).toContain('Step 2 of 2')
     wrapper.unmount()
   })
+
+  it('shows the validating notice, hides the close button and disables cancel while tokenizing', async () => {
+    const { store } = checkoutStore({ formStep: 'card', isTokenizingCard: true })
+    const wrapper = mount(CheckoutPaymentModal, {
+      attachTo: document.body,
+      global: { plugins: [store] },
+    })
+    store.commit('checkout/setModalOpen', true)
+    await wrapper.vm.$nextTick()
+
+    const text = await bodyTextAfterTick()
+    expect(text).toContain("Validating your card, please don't close this window…")
+    // The X close button must not be rendered while tokenizing.
+    expect(document.body.querySelector('[data-slot="dialog-close"]')).toBeNull()
+
+    const backButton = Array.from(document.body.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Back',
+    )
+    expect(backButton).toBeDefined()
+    expect((backButton as HTMLButtonElement).disabled).toBe(true)
+
+    wrapper.unmount()
+  })
 })
 
 describe('CheckoutResultModal', () => {

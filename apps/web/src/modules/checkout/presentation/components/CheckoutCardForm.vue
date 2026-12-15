@@ -29,11 +29,17 @@ const cardLast4 = computed(() => store.state.checkout.cardLast4 as string | null
 const errors = computed(
   () => store.state.checkout.cardErrors as Partial<Record<CardField, string>>,
 )
+const isTokenizingCard = computed(() => store.state.checkout.isTokenizingCard as boolean)
 
 const displayNumber = computed(() => formatCardNumberInput(card.value.number))
 const matchedIcon = computed(() => getCardBrandIcon(detectCardBrand(card.value.number)))
 const previousCardHint = computed(() =>
   !card.value.number && cardLast4.value ? `Previously ending in ${cardLast4.value}` : null,
+)
+
+/** After a reload the PAN/CVV are gone: tell the user to re-enter the card. */
+const needsReentryNotice = computed(
+  () => !card.value.number && !card.value.cvv && Boolean(cardLast4.value),
 )
 
 const installmentOptions = CARD_INSTALLMENT_OPTIONS.map((value) => ({
@@ -58,6 +64,17 @@ function updateField(field: CardField, value: string) {
 
 <template>
   <FormSection title="Card" title-id="card-section-title">
+    <div
+      v-if="needsReentryNotice"
+      class="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+      role="status"
+    >
+      <p class="text-sm text-amber-900 dark:text-amber-200">
+        For your security, please re-enter your card.
+        <span v-if="previousCardHint" class="font-medium">{{ previousCardHint }}.</span>
+      </p>
+    </div>
+
     <div class="space-y-1.5">
       <CheckoutCardBrandList :active-brand="matchedIcon?.brand ?? null" />
 
@@ -70,6 +87,7 @@ function updateField(field: CardField, value: string) {
         placeholder="4111 1111 1111 1111"
         :model-value="displayNumber"
         :maxlength="CARD_NUMBER_DISPLAY_MAX_LENGTH"
+        :disabled="isTokenizingCard"
         :error="fieldError('number')"
         @update:model-value="updateField('number', $event)"
         @blur="markTouched('number')"
@@ -83,7 +101,7 @@ function updateField(field: CardField, value: string) {
         </template>
       </FormField>
 
-      <p v-if="previousCardHint" class="text-muted-foreground text-xs">
+      <p v-if="previousCardHint && !needsReentryNotice" class="text-muted-foreground text-xs">
         {{ previousCardHint }}
       </p>
     </div>
@@ -95,6 +113,7 @@ function updateField(field: CardField, value: string) {
       autocomplete="cc-name"
       placeholder="John Doe"
       :model-value="card.holderName"
+      :disabled="isTokenizingCard"
       :error="fieldError('holderName')"
       @update:model-value="updateField('holderName', $event)"
       @blur="markTouched('holderName')"
@@ -110,6 +129,7 @@ function updateField(field: CardField, value: string) {
         placeholder="MM/YY"
         :model-value="card.expiry"
         :maxlength="5"
+        :disabled="isTokenizingCard"
         :error="fieldError('expiry')"
         @update:model-value="updateField('expiry', $event)"
         @blur="markTouched('expiry')"
@@ -123,6 +143,7 @@ function updateField(field: CardField, value: string) {
         placeholder="123"
         :model-value="card.cvv"
         :maxlength="CARD_CVV_MAX_LENGTH"
+        :disabled="isTokenizingCard"
         :error="fieldError('cvv')"
         @update:model-value="updateField('cvv', $event)"
         @blur="markTouched('cvv')"
@@ -136,6 +157,7 @@ function updateField(field: CardField, value: string) {
       placeholder="Select installments"
       :model-value="String(card.installments)"
       :options="installmentOptions"
+      :disabled="isTokenizingCard"
       :error="fieldError('installments')"
       @update:model-value="updateField('installments', $event)"
       @blur="markTouched('installments')"

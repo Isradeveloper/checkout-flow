@@ -39,6 +39,23 @@ describe('CheckoutCardForm', () => {
     expect(wrapper.text()).toContain('Previously ending in 1111')
   })
 
+  it('asks the user to re-enter the card after a reload (empty PAN/CVV with a restored last4)', () => {
+    const { store } = checkoutStore({ cardLast4: '1111' })
+    const wrapper = mount(CheckoutCardForm, { global: { plugins: [store] } })
+    expect(wrapper.text()).toContain('For your security, please re-enter your card.')
+  })
+
+  it('disables every card field while tokenizing', () => {
+    const { store } = checkoutStore({ isTokenizingCard: true })
+    const wrapper = mount(CheckoutCardForm, { global: { plugins: [store] } })
+
+    expect((wrapper.find('#card-number').element as HTMLInputElement).disabled).toBe(true)
+    expect((wrapper.find('#card-holderName').element as HTMLInputElement).disabled).toBe(true)
+    expect((wrapper.find('#card-expiry').element as HTMLInputElement).disabled).toBe(true)
+    expect((wrapper.find('#card-cvv').element as HTMLInputElement).disabled).toBe(true)
+    expect((wrapper.find('#card-installments').element as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('hides the hint without a last4', () => {
     const { store } = checkoutStore()
     const wrapper = mount(CheckoutCardForm, { global: { plugins: [store] } })

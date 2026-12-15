@@ -154,6 +154,11 @@ function restoreStep(step: CheckoutStep): CheckoutStep {
   return step
 }
 
+/** PAN/CVV are never persisted, so a restored summary/form always starts with an empty card. */
+function cardNeedsReentry(card: CardDraft): boolean {
+  return !card.number.trim() || !card.cvv.trim()
+}
+
 function createInitialState(): CheckoutState {
   const snapshot = getCheckoutDraft.execute().unwrapOr(null)
   if (!snapshot) return emptyState()
@@ -165,10 +170,17 @@ function createInitialState(): CheckoutState {
   const cardResult = validateCardDraft.execute(card)
   const step = restoreStep(snapshot.step)
 
+  // After a reload the PAN/CVV are gone (session-only), so a restored summary
+  // can never be paid as-is. Reopen the payment modal on the card step instead
+  // of leaving the summary disabled with no explanation.
+  const needsCardReentry = cardNeedsReentry(card)
+  const reopenCardForm = needsCardReentry && (step === 'summary' || step === 'form')
+
   return {
     step,
-    formStep: snapshot.formStep,
-    isModalOpen: step === 'form' ? snapshot.isModalOpen : false,
+    formStep: reopenCardForm ? 'card' : snapshot.formStep,
+    isModalOpen:
+      step === 'form' ? snapshot.isModalOpen || needsCardReentry : reopenCardForm,
     draft: { delivery, card },
     cardLast4: snapshot.card.last4,
     cardBrand: snapshot.card.brand,
@@ -335,6 +347,8 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
     },
     /** Reopen the checkout modal on a given step without leaving summary. */
     editCheckout({ commit, state }, formStep: CheckoutFormStep = 'delivery') {
+      // Never swap the visible step while the card is being tokenized.
+      if (state.isTokenizingCard) return
       commit('setFormStep', formStep)
       commit('setModalOpen', true)
       if (state.step !== 'summary') {
@@ -533,6 +547,8 @@ export const checkoutModule: Module<CheckoutState, CheckoutRootState> = {
       await router.push({ name: 'store' })
     },
     closeModal({ commit, state }) {
+      // Tokenization is in flight: the modal must stay open until it resolves.
+      if (state.isTokenizingCard) return
       commit('setModalOpen', false)
       // Leaving summary edit keeps the summary backdrop; only abandon from form → idle.
       if (state.step === 'form') {

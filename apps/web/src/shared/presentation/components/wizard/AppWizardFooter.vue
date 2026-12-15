@@ -10,6 +10,8 @@ const props = withDefaults(
     step: string
     canAdvance?: boolean
     canFinish?: boolean
+    /** Disables the Close/Back button (e.g. while an async action is running). */
+    cancelDisabled?: boolean
     nextLabel?: string
     backLabel?: string
     finishLabel?: string
@@ -18,6 +20,7 @@ const props = withDefaults(
   {
     canAdvance: true,
     canFinish: true,
+    cancelDisabled: false,
     nextLabel: 'Next',
     backLabel: 'Back',
     finishLabel: 'Finish',
@@ -42,6 +45,7 @@ const isLast = computed(() => isLastWizardStep(props.steps, props.step))
       v-if="isFirst"
       type="button"
       variant="outline"
+      :disabled="cancelDisabled"
       @click="emit('cancel')"
     >
       {{ cancelLabel }}
@@ -50,6 +54,7 @@ const isLast = computed(() => isLastWizardStep(props.steps, props.step))
       v-else
       type="button"
       variant="outline"
+      :disabled="cancelDisabled"
       @click="emit('back')"
     >
       {{ backLabel }}

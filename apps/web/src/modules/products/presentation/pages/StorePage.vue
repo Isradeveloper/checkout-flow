@@ -34,8 +34,8 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
     <section class="mx-auto max-w-7xl px-5 pb-12 pt-9 sm:px-8 sm:pb-16 sm:pt-14">
       <div class="relative overflow-hidden rounded-[1.75rem] bg-[#e8e5df]">
         <img
-          src="https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=2000&q=85"
-          alt="A warm, minimal living space with carefully chosen everyday objects"
+          src="/images/hero-desk-setup.webp"
+          alt="A modern desk setup with a laptop and everyday tech"
           class="absolute inset-0 h-full w-full object-cover"
           fetchpriority="high"
         />
@@ -46,21 +46,21 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
           class="relative flex min-h-[360px] flex-col justify-end px-7 py-9 sm:min-h-[430px] sm:px-12 sm:py-12 lg:min-h-[500px] lg:px-16"
         >
           <p class="mb-4 text-[11px] font-semibold tracking-[0.22em] text-white/75">
-            OBJECTS FOR THE EVERYDAY
+            SMART OBJECTS, BETTER EVERYDAY
           </p>
           <h1
             class="max-w-xl text-balance text-4xl font-medium leading-[1.08] tracking-[-0.045em] text-white sm:text-5xl lg:text-6xl"
           >
-            A little more intention in the everyday.
+            Technology for the way you actually live.
           </h1>
           <p class="mt-5 max-w-md text-sm leading-relaxed text-white/80 sm:text-base">
-            Well-made essentials for a slower, more considered way of living.
+            Connected essentials, thoughtfully designed and ready when you are.
           </p>
           <a
             href="#shop"
             class="mt-7 inline-flex min-h-12 w-fit items-center gap-3 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
-            Explore the collection
+            Explore the drop
             <span aria-hidden="true">↓</span>
           </a>
         </div>
@@ -71,13 +71,13 @@ function onAddToCart({ product, quantity }: { product: Product; quantity: number
       <div class="flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
         <div>
           <p class="inline-block bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-primary-foreground">
-            THE FORMA EDIT
+            THE TECH EDIT
           </p>
           <h2 class="mt-2 text-3xl font-medium tracking-[-0.04em] sm:text-4xl">
-            Keep what feels right.
+            Fresh tech, ready to ship.
           </h2>
           <p class="mt-2 text-sm text-slate-500">
-            Small-batch essentials. Made to be used, and used again.
+            Latest gadgets. Tested, warranted, ready to use.
           </p>
         </div>
         <p v-if="!loading && !error" class="text-xs font-medium text-slate-400">
